@@ -1,4 +1,4 @@
-# Start with: docker compose up -d
+# Start with: mkdir -p data && docker compose up -d
 services:
   gyre:
     image: ghcr.io/cdonges/gyre:latest
@@ -8,11 +8,14 @@ services:
     ports:
       - "8137:8137" # change the first number to use another port
     volumes:
-      - gyre-data:/data # saved games
-      # Your own names. The file must exist before you start.
+      # Saved games. Create the folder first, or Docker makes it as root and the game cannot save.
+      # The game runs as user 1000, which must be able to write to it.
+      - ./data:/data
+      # Your own names, in place of the built-in file. It must exist before you start.
       # - ./names.json:/app/names.json:ro
-    # environment:
-    #   GYRE_SAVES: ignore # start without the saved games, which are kept
-
-volumes:
-  gyre-data:
+    environment:
+      GYRE_NAMES: names.json # or names.dune.json; both are in the image
+      # Seconds a player may take over a decision before the computer plays for them,
+      # until they press "I'm back". 60 if not set; 0 switches it off.
+      # GYRE_AWAY: 60
+      # GYRE_SAVES: ignore # start without the saved games, which are kept

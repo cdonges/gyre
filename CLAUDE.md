@@ -9,8 +9,9 @@ Browser strategy game for 2–6 players, people or AI. Plain JavaScript (ES modu
     node --test test/battle.test.js              # one file
     node --test --test-name-pattern="Cue" test/*.test.js
     node test/sim.js 100 5000                    # 100 AI-only games from seed 5000, with audits
+    node test/arena.js old-ai.js 100 1           # current AI against another copy of server/ai.js
 
-Environment: `PORT`, `HOST`, `GYRE_DATA` (saves folder), `GYRE_NAMES` (names file), `GYRE_SAVES=ignore` (start without loading saves), `GYRE_PACE` (ms between AI moves), `GYRE_GRACE` (ms before an offline host is replaced). When testing by hand, point `GYRE_DATA` at a temporary folder so real saves in `data/` are untouched.
+Environment: `PORT`, `HOST`, `GYRE_DATA` (saves folder), `GYRE_NAMES` (names file), `GYRE_SAVES=ignore` (start without loading saves), `GYRE_PACE` (ms between AI moves), `GYRE_GRACE` (ms before an offline host is replaced), `GYRE_AWAY` (seconds before the computer plays for a slow person, 0 for never). When testing by hand, point `GYRE_DATA` at a temporary folder so real saves in `data/` are untouched.
 
 After changing the engine, shared rules or AI, run the tests **and** a few hundred simulated games. Run simulations in parallel with different start seeds. AI choices use `Math.random`, so a seed fixes the setup but not the whole game; to reproduce one exactly, replay its saved inputs.
 
@@ -20,7 +21,7 @@ After changing the engine, shared rules or AI, run the tests **and** a few hundr
 - `shared/rules.js`: pure rule maths used by server, AI and browser
 - `shared/names.js`, `names.json`: display names, keyed by constants (`FACTION_1`, `LEADER_1`, `PLACE_1`, `CARD_TYPE_1`, `CARD_1`, `TERM_1`); `NAMES.md` says what each is
 - `server/engine.js`: the whole game as a generator
-- `server/ai.js`: computer players
+- `server/ai.js`: computer players. Movement judges the whole chart after each option (`judge`); battle plans are played against sampled opponents (`plan`). Measure changes with `test/arena.js` over 1,000 or more games: smaller runs are mostly noise
 - `server/index.js`: HTTP, lobbies, server-sent events, saves
 - `public/`: client (`app.js` panels, `map.js` SVG chart, `guide.js` how to play)
 

@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Game, RuleError } from './engine.js';
-import { step } from './ai.js';
+import { step, answers } from './ai.js';
 import { readNames, defaults } from '../shared/names.js';
 import { FIDS, OPTIONS } from '../shared/data.js';
 
@@ -14,6 +14,8 @@ const DATA = process.env.GYRE_DATA || path.join(ROOT, 'data');
 const PORT = +process.env.PORT || 8137, HOST = process.env.HOST || '0.0.0.0', PACE = +(process.env.GYRE_PACE ?? 650);
 // How long the host may be away before someone else takes over.
 const GRACE = +(process.env.GYRE_GRACE ?? 60000);
+// Seconds a person may take over a decision before the computer plays for them. 0 switches this off.
+const AWAY = Math.max(0, Number(process.env.GYRE_AWAY || 60)) || 0;
 const TIMERS = [5, 15, 30, 0];
 // Saved games can be left alone for one run. They are neither loaded nor changed.
 const FRESH = process.env.GYRE_SAVES === 'ignore';
@@ -33,7 +35,7 @@ const clean = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24) || n
 const here = q => !q.bot && !q.left;
 
 class Room {
-  constructor(d) { Object.assign(this, { players: [], opts: {}, timer: 5, game: null, ...d }); this.streams = new Map(); this.next = this.players.length + 1; }
+  constructor(d) { Object.assign(this, { players: [], opts: {}, timer: 5, game: null, ...d }); this.streams = new Map(); this.due = new Map(); this.next = this.players.length + 1; }
   save() {
     const d = { code: this.code, players: this.players, opts: this.opts, timer: this.timer, config: this.game?.config, inputs: this.game?.inputs };
     const f = path.join(DATA, this.code + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify(d)); fs.renameSync(f + '.tmp', f);
@@ -41,10 +43,10 @@ class Room {
   online(p) { return (this.streams.get(p.token)?.size || 0) > 0; }
   state(p) {
     const people = this.players.map(q => ({ id: q.id, name: q.name, f: q.f, bot: q.bot, host: !!q.host, online: q.bot || this.online(q), me: q === p }));
-    return { code: this.code, host: !!p.host, people, opts: this.opts, timer: this.timer, deadline: this.deadline ? this.deadline - Date.now() : null, game: this.game ? this.game.view(p.f) : null };
+    return { code: this.code, host: !!p.host, people, away: p.away ? AWAY || null : null, awayIn: this.dueFor(p.f) ? this.dueFor(p.f) - Date.now() : null, opts: this.opts, timer: this.timer, deadline: this.deadline ? this.deadline - Date.now() : null, game: this.game ? this.game.view(p.f) : null };
   }
   push() { for (const p of this.players) for (const res of this.streams.get(p.token) || []) res.write(`data: ${JSON.stringify(this.state(p))}\n\n`); }
-  changed() { if (!rooms.has(this.code)) return; this.clock(); this.save(); this.push(); this.wake(); }
+  changed() { if (!rooms.has(this.code)) return; this.clock(); this.watchAway(); this.save(); this.push(); this.wake(); }
   // The rulebook gives each bidder five seconds before they are taken to have passed.
   // Chat and other actions do not extend that; a question that interrupts the bid pauses it.
   clock() {
@@ -60,6 +62,28 @@ class Room {
       if (g.top?.pending?.id !== b.id) return;
       try { g.submit(f, { bid: null }); this.changed(); } catch (e) { console.error(`[${this.code}]`, e); }
     }, Math.max(0, b.due - now));
+  }
+  // Anyone who has kept the table waiting too long is played by the computer until they say they are back.
+  // The clock only runs while somebody is connected, so a table left alone is still there later.
+  occupied() { return this.players.some(q => here(q) && this.online(q)); }
+  dueFor(f) { return this.due.get(`${this.game?.top?.pending?.id}:${f}`); }
+  active(p) { for (const k of this.due.keys()) if (k.endsWith(':' + p.f)) this.due.delete(k); }
+  watchAway() {
+    clearTimeout(this.awayTimer); const g = this.game, was = this.due; this.due = new Map();
+    if (!AWAY || !g || g.S.over || !this.occupied()) return;
+    for (const f of g.waiting()) if (!g.S.bots.includes(f)) { const k = `${g.top.pending.id}:${f}`; this.due.set(k, was.get(k) ?? Date.now() + AWAY * 1000); }
+    if (this.due.size) this.awayTimer = setTimeout(() => this.takeOver(), Math.max(0, Math.min(...this.due.values()) - Date.now()));
+  }
+  takeOver() {
+    const g = this.game, late = g.waiting().filter(f => this.dueFor(f) <= Date.now() + 5);
+    for (const f of late) try {
+      if (g.S.over || !g.waiting().includes(f) || g.S.bots.includes(f)) continue;
+      this.due.delete(`${g.top.pending.id}:${f}`);
+      // Handing over the seat would show everyone who holds the card in question, so only this answer is given.
+      if (g.view(null).waiting === null) { for (const x of answers(g.view(f))) try { g.submit(f, x); break; } catch (e) { if (!(e instanceof RuleError)) throw e; } continue; }
+      g.op(f, { op: 'bot', on: true }); const p = this.players.find(q => q.f === f); if (p) p.away = true;
+    } catch (e) { console.error(`[${this.code}]`, e); }
+    this.changed();
   }
   // Close a player's connections and make their token useless.
   drop(p) { const open = this.streams.get(p.token) || []; this.streams.delete(p.token); p.token = token(); for (const res of open) res.end(); }
@@ -84,7 +108,7 @@ class Room {
     this.hostTimer ??= setTimeout(() => { this.hostTimer = null; if (!this.online(h) && this.passHost(true)) this.changed(); }, GRACE);
   }
   wake() {
-    if (this.botTimer || !this.game || this.game.S.over || !this.players.some(here)) return;
+    if (this.botTimer || !this.game || this.game.S.over || !this.occupied()) return;
     this.botTimer = setTimeout(() => {
       this.botTimer = null; let did = false;
       try { for (const f of this.game.S.order) if (this.game.S.bots.includes(f) && !this.game.S.over && step(this.game, f)) did = true; } catch (e) { console.error(`[${this.code}]`, e); }
@@ -100,7 +124,7 @@ class Room {
         const q = this.players.find(x => x.id === m.id && x.f && !x.bot) || no('No such player.');
         if (q.left) no('That player has left the table.');
         if (q !== p) { host(); if (m.on && this.online(q)) no('That player is still connected.'); }
-        g.op(q.f, { op: 'bot', on: !!m.on });
+        g.op(q.f, { op: 'bot', on: !!m.on }); q.away = false;
       } else no('Unknown action.');
       return;
     }
@@ -135,10 +159,11 @@ export const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/events') {
       const [r, p] = find(url.searchParams.get('code'), url.searchParams.get('token'));
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
-      const tok = p.token; if (!r.streams.has(tok)) r.streams.set(tok, new Set());
-      r.streams.get(tok).add(res); r.watchHost(); r.push();
+      const tok = p.token; if (!r.online(p)) r.active(p);
+      if (!r.streams.has(tok)) r.streams.set(tok, new Set());
+      r.streams.get(tok).add(res); r.watchHost(); r.watchAway(); r.push(); r.wake();
       const beat = setInterval(() => res.write(': \n\n'), 20000);
-      req.on('close', () => { clearInterval(beat); r.streams.get(tok)?.delete(res); r.watchHost(); r.push(); });
+      req.on('close', () => { clearInterval(beat); r.streams.get(tok)?.delete(res); r.watchHost(); r.watchAway(); r.push(); });
       return;
     }
     if (req.method === 'POST') {
@@ -150,7 +175,7 @@ export const server = http.createServer(async (req, res) => {
         const p = { id: r.next++, name: clean(m.name), f: null, bot: false, token: token() }; r.players.push(p); r.save(); r.push(); return json(200, { code: r.code, token: p.token });
       }
       if (url.pathname === '/api/seat') { find(m.code, m.token); return json(200, { ok: true }); }
-      if (url.pathname === '/api/act') { const [r, p] = find(m.code, m.token); r.act(p, m); r.changed(); return json(200, { ok: true }); }
+      if (url.pathname === '/api/act') { const [r, p] = find(m.code, m.token); r.act(p, m); r.active(p); r.changed(); return json(200, { ok: true }); }
       return json(404, { error: 'Not found' });
     }
     if (url.pathname === '/names.json') return json(200, namesFile().names);

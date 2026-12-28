@@ -111,15 +111,19 @@ function makeShell() {
 }
 function render() {
   if (!st) return; if (!st.game) return lobby(); if (!shell) makeShell();
-  const v = st.game, a = v.ask, k = a ? a.kind + a.id : '-'; if (k !== dKey) { dKey = k; d = {}; if (a && document.hidden) document.title = tr('Your turn · Gyre'); } if (!a || !document.hidden) document.title = tr('Gyre');
+  const v = st.game, away = v.you && !v.over && v.bots.includes(v.you), a = away ? null : v.ask, k = a ? a.kind + a.id : '-'; if (k !== dKey) { dKey = k; d = {}; if (a && document.hidden) document.title = tr('Your turn · Gyre'); } if (!a || !document.hidden) document.title = tr('Gyre');
   const order = ['Squall', 'Bloom', 'Bidding', 'Move', 'Battle', 'Harvest'];
   shell.top.replaceChildren(h('h1', {}, 'Gyre'), h('span', { class: 'turn' }, v.turn ? `Turn ${v.turn} of ${MAX_TURNS}` : 'Setting up'), h('ol', { class: 'phases' }, order.map(p => h('li', { class: PH[v.phase] === p ? 'on' : '' }, p))), h('span', { class: 'code' }, 'Table ', h('b', {}, raw(st.code))), btn('How to play', () => guide(dlg, h)), btn('Leave', () => confirmLeave(), { class: 'quiet' }));
-  const ui = { lit: [], litT: [] }; const body = v.over ? overPanel(v) : a ? (ASK[a.kind] || (() => []))(a, v, ui) : waitPanel(v);
-  shell.act.replaceChildren(...[body].flat(9).filter(Boolean)); shell.act.classList.toggle('mineNow', !!a);
+  const ui = { lit: [], litT: [] }; const body = v.over ? overPanel(v) : away ? awayPanel(v) : a ? (ASK[a.kind] || (() => []))(a, v, ui) : waitPanel(v);
+  shell.act.replaceChildren(...[body].flat(9).filter(Boolean)); shell.act.classList.toggle('mineNow', !!a || !!away); if (a && st.awayIn != null) { shell.act.append(h('p', { class: 'hint awaynote' })); awayNote(); }
   shell.map.replaceChildren(drawMap(v, ui, tr)); mine(v); seats(v); feed(v);
   if (v.lastBattle && lastBattle != null && v.lastBattle.n !== lastBattle) showBattle(v.lastBattle); lastBattle = v.lastBattle?.n || 0;
 }
-const confirmLeave = () => { dlg.replaceChildren(h('h2', {}, 'Leave this table?'), h('p', {}, 'This browser will forget your seat, and the computer will play on in your place. To step away and come back, just close the tab instead.'), h('div', { class: 'row' }, btn('Leave table', () => { dlg.close(); quit(); }), btn('Stay', () => dlg.close(), { class: 'primary' }))); dlg.showModal(); };
+const awayPanel = v => [H('The computer is playing for you', st.away ? `You took longer than ${st.away} seconds, so it stepped in to keep the game moving.` : 'It will carry on until you take your seat back.'), row(go('I’m back', () => act({ type: 'computer', id: st.people.find(p => p.me).id, on: false }))), h('div', { class: 'after' }, waitPanel({ ...v, canRetract: false }))];
+// Counts down in place, so the panel is not redrawn under the player's hands.
+function awayNote() { const e = document.querySelector('.awaynote'); if (!e || !st) return; const s = Math.max(0, Math.ceil((st.awayIn - (Date.now() - st.at)) / 1000)); e.textContent = s <= 20 ? tr(`The computer will play for you in ${s} second${s === 1 ? '' : 's'}.`) : ''; }
+setInterval(awayNote, 1000);
+const confirmLeave = () => { dlg.replaceChildren(h('h2', {}, 'Leave this table?'), h('p', {}, 'This browser will forget your seat, and the computer will play on in your place. To step away and come back, just close the tab instead. If others are still playing, the computer covers for you until you return.'), h('div', { class: 'row' }, btn('Leave table', () => { dlg.close(); quit(); }), btn('Stay', () => dlg.close(), { class: 'primary' }))); dlg.showModal(); };
 const H = (t, ...p) => [h('h2', {}, t), ...p.map(x => (typeof x === 'string' ? h('p', {}, x) : x))];
 const row = (...x) => h('div', { class: 'row' }, ...x);
 const go = (t, f, at) => btn(t, f, { class: 'primary', ...at });

@@ -59,6 +59,7 @@
         "test/replay.test.js",
         "test/names.test.js",
         "test/fixes.test.js",
+        "test/ai.test.js",
         "test/server.test.js"
       ],
       "cwd": "${workspaceFolder}",

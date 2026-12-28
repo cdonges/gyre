@@ -16,18 +16,20 @@ Start a table, add computer players or share the invite link, then press Start g
 
 Games are saved in `data/` after every action and resume when the server restarts. To start without them, run `GYRE_SAVES=ignore npm start`. The old saves are left untouched and come back the next time you start normally.
 
-If the host leaves, or is offline for a minute, another player becomes host. Leaving a game in progress hands your seat to the computer. In the game, messages can go to everyone, your allies or one faction.
+If the host leaves, or is offline for a minute, another player becomes host. Leaving a game in progress hands your seat to the computer. If someone takes longer than 60 seconds over a decision, the computer plays for them until they press "I’m back". Set `GYRE_AWAY` to another number of seconds, or to `0` to switch this off. The clock stops while nobody is connected.
+
+In the game, messages can go to everyone, your allies or one faction.
 
 ## Run it with Docker
 
     docker build -t gyre .
     docker run -d --name gyre -p 8137:8137 -v gyre-data:/data gyre
 
-The `gyre-data` volume keeps saved games. To use your own names, add `-v "$PWD/names.json:/app/names.json:ro"`.
+The `gyre-data` volume keeps saved games. The image includes `names.json` and `names.dune.json`: add `-e GYRE_NAMES=names.dune.json` to use the second. To use your own names, add `-v "$PWD/names.json:/app/names.json:ro"`.
 
 Or use the sample [docker-compose.yml](docker-compose.yml), which runs the published image:
 
-    docker compose up -d                          # start
+    mkdir -p data && docker compose up -d         # start, saving games in ./data
     docker compose pull && docker compose up -d   # update
     docker compose down                           # stop, keeping saved games
 
@@ -81,3 +83,7 @@ Where the rulebook is silent or unclear, the game does this:
 The game cannot enforce the wording of a deal, or check answers to free-text Hard Questions. The listed questions are answered by the game itself.
 
 When a Veto could be played, only its holder is asked. Others see "A moment, please", without a name, but a pause can still be a hint.
+
+## Licence
+
+[CC0 1.0](LICENSE): this project is dedicated to the public domain, so you can use, change and share it for any purpose without asking. That covers this project's own work. It does not cover the Dune names in `names.dune.json`, which belong to their owners.

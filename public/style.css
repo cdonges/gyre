@@ -34,3 +34,4 @@ dialog { border:0; border-radius:8px; padding:1.3rem 1.5rem; max-width:min(680px
 @media (prefers-reduced-motion:reduce) { #toast { transition:none } }
 .slide{display:flex;align-items:center;gap:.8rem;margin:.6rem 0}.slide input{flex:1;min-width:0;height:2.2rem}.slide output{min-width:2ch;text-align:right;font-weight:700;font-size:1.2rem}
 .paid{white-space:nowrap}.paid+.paid{margin-left:.3em}
+.after{margin-top:1rem}

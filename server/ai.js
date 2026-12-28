@@ -48,99 +48,182 @@ function placeScore(v, node, n) {
   return val * p - (1 - p) * n * 0.9 - n * risk;
 }
 
-function turn(v, a) {
-  const f = v.you, out = [];
-  const end = () => { const l = a.leaders.filter(x => x.cost <= a.reviveFunds).sort((x, y) => y.cost - x.cost)[0]; return l ? [{ a: 'end', leader: l.id }, { a: 'end' }] : [{ a: 'end' }]; };
-  if (!a.shipped) {
-    const rs = v.reserves[f], total = size(rs), c = [];
-    const nodes = R.NODES.filter(k => R.canLand(v, f, k) && unkey(k).s !== v.storm && k !== '__');
-    if (total) for (const to of nodes) {
-      const { t } = unkey(to); if (t !== STILL && !worth(v, t) && !v.pools[t]) continue;
-      const foes = enemiesIn(v, t).reduce((s, g) => s + might(v, t, g), 0);
-      for (const n of new Set([2, 3, 4, 6, 8, 10, foes + 3, foes + 6, total])) {
-        if (n < 1 || n > total) continue;
-        const cost = R.shipCost(v, f, 'in', t, n); if (cost > a.funds) continue;
-        const s = Math.min(rs.s, foes || worth(v, t) > 30 ? rs.s : 0, n), m = n + s * (stars(v, f) - 1);
-        c.push({ x: { a: 'ship', mode: 'in', to, n: n - s, s }, sc: placeScore(v, to, m) - cost * (v.lumen > 14 ? 0.55 : 0.85) - n * 0.12 });
-      }
-    }
-    if (a.guild) for (const from of Object.keys(v.board)) {
-      const g = v.board[from][f], ft = unkey(from).t; if (!g || worth(v, ft) || v.pools[ft]) continue;
-      for (const to of nodes) { const t = unkey(to).t; if (t === ft || !(worth(v, t) || v.pools[t]) || !R.canLand(v, f, to, false)) continue; const cost = R.shipCost(v, f, 'cross', t, size(g)); if (cost <= a.funds) c.push({ x: { a: 'ship', mode: 'cross', from, to, ...g }, sc: placeScore(v, to, size(g)) - cost * 0.7 }); }
-    }
-    c.sort((p, q) => q.sc - p.sc);
-    if (c[0]?.sc > 1.5) out.push(...c.slice(0, 3).map(q => q.x));
+// ---------- battle plans: play every option against a sample of what the opponent might do ----------
+const WEAPONS = ['blade', 'venom', 'lance'], GUARDS = ['mail', 'antidote'];
+const leadersOf = (v, f, t) => Object.keys(LEADERS).filter(l => LEADERS[l].f === f && !v.dead.includes(l) && (!v.used[l] || v.used[l] === t));
+const kills = (w, d) => w === 'lance' || (w === 'blade' && d !== 'mail') || (w === 'venom' && d !== 'antidote');
+// Chance that a rival has one of my leaders in their pay. They tend to keep the strongest they drew.
+const betrayal = (v, l, f) => (LEADERS[l].f === f ? 1 : (f === 'ledger' ? 0.8 : 0.12 + 0.07 * lv(l)) * 4 / (5 * v.order.length));
+function guesses(v, a, n) {
+  const known = v.battle?.open?.f === a.opp ? v.battle.open.plan : null, el = v.battle?.seen?.f === a.opp ? v.battle.seen : null, cue = v.battle?.voice?.f === a.opp ? v.battle.voice : null;
+  const gone = new Set([...v.hand, ...v.discard]), pool = CARDS.filter(c => !gone.has(c.id)).map(c => c.kind), heads = leadersOf(v, a.opp, a.t).sort((x, y) => lv(y) - lv(x));
+  const top = a.oppForce.n + a.oppForce.s * stars(v, a.opp), out = [];
+  if (known) return [{ leader: known.leader, stand: known.understudy != null, w: kind(known.weapon), d: kind(known.defense), dial: known.dial, conj: known.conj }];
+  for (let i = 0; i < n; i++) {
+    const hand = Array.from({ length: a.opp === 'ledger' ? 5 : 3 }, () => pick(pool)), g = { stand: false, conj: false };
+    const choose = (list, slot) => {
+      if (el?.el === slot) return kind(el.value);
+      let c = hand.filter(k => list.includes(k)); if (cue && !cue.play) c = c.filter(k => k !== cue.what); if (cue?.play && list.includes(cue.what) && hand.includes(cue.what)) return cue.what;
+      return c.length && rnd() < 0.92 ? pick(c) : undefined;
+    };
+    g.w = choose(WEAPONS, 'weapon'); g.d = choose(GUARDS, 'defense'); if (g.w === 'lance' && g.d === 'mail') g.d = undefined;
+    if (el?.el === 'leader') { g.leader = LEADERS[el.value] ? el.value : null; g.stand = !g.leader && el.value != null; } else { const r = rnd(); g.leader = heads[r < 0.6 ? 0 : r < 0.8 ? Math.min(1, heads.length - 1) : Math.floor(rnd() * heads.length)] ?? null; if (hand.includes('understudy') && rnd() < 0.3) { g.leader = null; g.stand = true; } }
+    if (!g.leader && !g.stand) g.w = g.d = undefined;
+    const most = a.advanced ? top * (0.5 + 0.5 * Math.min(1, rnd() * 1.6)) : top, share = rnd() < 0.3 ? 1 : 0.35 + rnd() * 0.65;
+    g.dial = el?.el === 'dial' ? el.value : a.advanced ? Math.round(most * share * 2) / 2 : Math.round(most * share); out.push(g);
   }
-  if (!a.moved || a.wind) {
-    const c = [];
-    for (const from of Object.keys(v.board)) {
-      const g = v.board[from][f]; if (!g) continue;
-      const { t: ft } = unkey(from), guard = worth(v, ft);
-      const dests = R.reach(v, f, from);
-      for (const to of dests) for (const n of new Set([size(g), size(g) - 3, size(g) - 5, 2, 4])) {
-        if (n < 1 || n > size(g)) continue;
-        const t = unkey(to).t; if (!worth(v, t) && !v.pools[t] && t !== STILL && !(R.exposed(v, ft) && !R.exposed(v, t))) continue;
-        const left = size(g) - n;
-        let sc = placeScore(v, to, n);
-        if (guard) sc -= left === 0 ? guard : left < 3 ? 5 - left : 0;
-        const pool = v.pools[ft] && TERR[ft].bloom[0] === unkey(from).s ? v.pools[ft] : 0;
-        if (pool) { const r = R.hasCity(v, f) ? 3 : 2; sc -= Math.min(pool, size(g) * r) - Math.min(pool, left * r); }
-        if (R.exposed(v, ft) && !R.exposed(v, t)) sc += n * 0.4;
-        const s = Math.min(g.s, n); c.push({ x: { a: 'move', from, to, n: n - s, s, wind: a.moved }, sc });
-      }
-    }
-    c.sort((p, q) => q.sc - p.sc);
-    if (c[0]?.sc > (a.moved ? 8 : 0.6)) out.push(...c.slice(0, 3).map(q => q.x));
-  }
-  return [...out, ...end()];
+  return out;
 }
-
-function plan(v, a, whole) {
-  const L = a.lock, out = [], seen = v.battle?.open?.plan, el = v.battle?.seen?.f === a.opp ? v.battle.seen : null;
-  const W = a.weapons.filter(c => kind(c) !== 'curio'), D = a.defenses.filter(c => kind(c) !== 'curio'), junk = a.weapons.filter(c => kind(c) === 'curio');
-  const oppW = seen ? kind(seen.weapon) : el?.el === 'weapon' ? kind(el.value) : undefined;
-  const oppD = seen ? kind(seen.defense) : el?.el === 'defense' ? kind(el.value) : undefined;
-  const knowW = seen || el?.el === 'weapon', knowD = seen || el?.el === 'defense', stop = { mail: 'blade', antidote: 'venom' };
-  const wScore = c => (c == null ? 0 : kind(c) === 'curio' ? 0.3 : knowD ? (oppD === 'mail' && kind(c) === 'lance' ? -9 : stop[oppD] === kind(c) ? 0.2 : 4) : kind(c) === 'lance' ? 3.4 : 3);
-  const dScore = c => (c == null ? 0 : kind(c) === 'curio' ? 0.3 : knowW ? (oppW === stop[kind(c)] ? 4 : oppW === 'lance' && kind(c) === 'mail' ? -9 : 0.1) : 2.5);
-  const w = [...W, ...junk, null].sort((x, y) => wScore(y) - wScore(x)), d = [...D, ...junk, null].sort((x, y) => dScore(y) - dScore(x));
-  const safe = knowW ? oppW == null || oppW === 'curio' || D.some(c => stop[kind(c)] === oppW) : D.length > 0;
-  const oppLead = seen ? lv(seen.leader) : el?.el === 'leader' ? lv(el.value) : 4;
-  const kills = knowD ? W.some(c => stop[oppD] !== kind(c)) : W.length > 0;
-  const est = (seen ? seen.dial : el?.el === 'dial' ? el.value : Math.ceil((a.oppForce.n + a.oppForce.s * stars(v, a.opp)) * (a.advanced ? 0.55 : 0.7))) + (kills && (knowD || rnd() < 0.55) ? 0 : oppLead);
-  const heads = [...a.leaders].sort((x, y) => lv(y) - lv(x));
-  const order = safe || rnd() < 0.5 ? heads : [...heads.slice(1), ...heads.slice(0, 1)];
-  const who = [...order.map(l => ({ leader: l })), ...a.understudies.map(u => ({ understudy: u }))];
-  if (!safe && a.understudies.length && rnd() < 0.35) who.unshift(who.pop());
-  if (!who.length) who.push({});
-  const dials = who1 => {
-    const val = (safe || rnd() < 0.5 ? lv(who1.leader) : 0) + (a.conj ? 2 : 0), want = est - val + (a.agg ? 0 : a.advanced ? 0.5 : 1), c = [];
-    const top = a.force.n + a.force.s * a.starVal;
-    for (let paid = 0; paid <= (a.advanced ? Math.min(a.funds, size(a.force)) : 0); paid++)
-      for (let x = 0; x <= top; x += a.advanced ? 0.5 : 1) {
-        const o = R.lossOptions(a.force, x, a.starVal, a.advanced, paid); if (!o.length) continue;
-        const lost = Math.min(...o.map(size));
-        c.push({ dial: x, lumen: paid, sc: (x >= want ? 100 : 100 - (want - x) * 6) - lost * 1 - paid * 0.6 - (lost === size(a.force) && worth(v, a.t) ? 4 : 0) });
-      }
-    return c.sort((x, y) => y.sc - x.sc).slice(0, 1).map(({ dial, lumen }) => ({ dial, lumen }));
-  };
+// What winning or losing here is worth, in lumen.
+function stake(v, t, opp) {
+  const need = R.havensNeeded(v), me = team(v), foe = R.teamOf(v, opp), goal = R.goals(v).includes(t);
+  if (!goal) return { win: 2 + (v.pools[t] ? Math.min(8, v.pools[t]) : 0), lose: 0 };
+  const mine = R.havenCount(v, me), theirs = R.havenCount(v, foe), base = TERR[t].city ? 13 : 11;
+  return { win: base + (mine >= need ? 60 : mine === need - 1 ? 6 : 0), lose: theirs >= need ? -60 : theirs === need - 1 ? -6 : 0 };
+}
+function plan(v, a) {
+  const L = a.lock, S = guesses(v, a, 90), { win, lose } = stake(v, a.t, a.opp), all = size(a.force), top = a.force.n + a.force.s * a.starVal, out = [];
+  const cardCost = c => (c == null ? 0 : ({ curio: -1.5, understudy: 1.5 }[kind(c)] ?? 2.5));
+  // The cheapest way to reach each number.
+  const dials = [];
+  if (L?.el === 'dial') dials.push({ dial: L.value, lumen: L.lumen || 0 });
+  else for (let x = 0; x <= top; x += a.advanced ? 0.5 : 1) {
+    let best = null;
+    for (let paid = 0; paid <= (a.advanced ? Math.min(a.funds, all) : 0); paid++) { const o = R.lossOptions(a.force, x, a.starVal, a.advanced, paid); if (!o.length) continue; const q = { dial: x, lumen: paid, lost: Math.min(...o.map(g => g.n + g.s * 1.8)) }; if (!best || q.lost * 1.1 + paid * 0.8 < best.lost * 1.1 + best.lumen * 0.8) best = q; }
+    if (best) dials.push(best);
+  }
+  // Winning with nobody left standing takes the ground from them, but does not hold it.
+  for (const x of dials) { const o = R.lossOptions(a.force, x.dial, a.starVal, a.advanced, x.lumen); x.lost ??= Math.min(all, x.dial); x.win = o.some(g => size(g) < all) ? win : 1.5; }
+  const who = [...a.leaders.map(l => ({ leader: l })), ...a.understudies.map(u => ({ understudy: u }))]; if (!who.length) who.push({});
+  const crew = all * 1.1;
   for (const p of who) {
     if (L?.el === 'leader' && (p.leader ?? p.understudy ?? null) !== L.value) continue;
-    const ds = L?.el === 'dial' ? [{ dial: L.value, lumen: L.lumen }] : dials(p);
-    for (const x of ds) {
-      const c = [];
-      for (const ww of p.leader || p.understudy != null ? w : [null]) for (const dd of p.leader || p.understudy != null ? d : [null]) {
-        if (ww != null && ww === dd) continue;
-        if (kind(ww) === 'lance' && kind(dd) === 'mail') continue;
-        if ((L?.el === 'weapon' && ww !== L.value) || (L?.el === 'defense' && dd !== L.value)) continue;
-        c.push({ sc: wScore(ww) + dScore(dd), x: { ...p, ...x, weapon: ww, defense: dd, conj: !!(a.conj && (p.leader || p.understudy != null)) } });
+    const led = p.leader || p.understudy != null, conj = !!(a.conj && led), mine = lv(p.leader) + (conj ? 2 : 0), risk = p.leader && !conj ? betrayal(v, p.leader, a.opp) : 0;
+    const own = led ? 1 : 0, seenPair = new Set();
+    for (const w of own ? [...a.weapons, null] : [null]) for (const d of own ? [...a.defenses, null] : [null]) {
+      if (w != null && w === d) continue;
+      if ((L?.el === 'weapon' && w !== L.value) || (L?.el === 'defense' && d !== L.value)) continue;
+      const kw = kind(w), kd = kind(d), tag = `${kw},${kd}`; if (seenPair.has(tag) && !L) continue; seenPair.add(tag);
+      const cards = cardCost(w) + cardCost(d) + cardCost(p.understudy), sc = dials.map(() => 0), stay = (kw === 'curio' ? -1.5 : 0) + (kd === 'curio' ? -1.5 : 0) + (p.understudy != null ? 1.5 : 0);
+      const lostLead = p.leader ? 1.5 + lv(p.leader) * 1.1 : 0, beaten = lose - crew - cards;
+      for (const g of S) {
+        if (g.leader && !g.conj && v.turncoats.includes(g.leader)) { for (let i = 0; i < sc.length; i++) sc[i] += win + lv(g.leader) * 1.4 + 2; continue; }
+        const boom = (kw === 'lance' || g.w === 'lance') && (kd === 'mail' || g.d === 'mail');
+        if (boom) { for (let i = 0; i < sc.length; i++) sc[i] += -crew - cards - lostLead + (g.leader ? lv(g.leader) * 0.4 : 0) - dials[i].lumen * 0.8; continue; }
+        const iDie = own && kills(g.w, kd), theyDie = (g.leader || g.stand) && kills(kw, g.d), bounty = (iDie && p.leader ? lv(p.leader) : 0) + (theyDie && g.leader ? lv(g.leader) : 0);
+        const need = g.dial + (theyDie ? 0 : lv(g.leader) + (g.conj ? 2 : 0)) - (iDie ? 0 : mine);
+        const dead = iDie ? lostLead : 0, hurt = theyDie && g.leader ? lv(g.leader) * 0.4 : 0;
+        for (let i = 0; i < sc.length; i++) { const x = dials[i]; sc[i] += (a.agg ? x.dial >= need : x.dial > need) ? x.win + bounty * 0.9 - x.lost * 1.1 - stay - dead + hurt - x.lumen * 0.8 : beaten - dead + hurt - bounty * 0.4 - x.lumen * 0.8; }
       }
-      // A Cue or a shown card can force the pairing we would rather avoid.
-      if (L || a.voice) for (const ww of w) for (const dd of d) if (ww == null || ww !== dd) c.push({ sc: -20, x: { ...p, ...x, weapon: ww, defense: dd } });
-      out.push(...c.sort((m, n) => n.sc - m.sc).map(q => q.x));
+      for (let i = 0; i < sc.length; i++) { const e = sc[i] / S.length; out.push({ sc: e * (1 - risk) + risk * (beaten - lostLead - lv(p.leader)) + rnd() * 0.8, x: { ...p, dial: dials[i].dial, lumen: dials[i].lumen, weapon: w, defense: d, conj } }); }
     }
   }
-  return whole ? out : out.slice(0, 400);
+  return out.sort((m, n) => n.sc - m.sc).map(q => q.x);
+}
+
+// ---------- movement: imagine the chart after each option and judge the whole position ----------
+const STEPS = Object.fromEntries(TIDS.map(t => { const d = { [t]: 0 }, q = [t]; while (q.length) { const x = q.shift(); for (const y of R.TADJ[x]) if (d[y] == null) { d[y] = d[x] + 1; q.push(y); } } return [t, d]; }));
+const shift = (v, from, to, g) => {
+  const b = { ...v.board }, f = v.you, add = (k, m) => { const c = { ...b[k] }, x = c[f] || { n: 0, s: 0 }, y = { n: x.n + m * g.n, s: x.s + m * g.s }; if (size(y)) c[f] = y; else delete c[f]; b[k] = c; };
+  if (from) add(from, -1); add(to, 1); return { ...v, board: b };
+};
+// Rough fighting strength a faction brings besides its crews.
+function edge(v, f, t) {
+  const best = leadersOf(v, f, t).reduce((m, l) => Math.max(m, lv(l)), 0);
+  if (f !== v.you) return best * 0.6 + (f === 'ledger' ? 3 : 2);
+  const w = v.hand.some(c => WEAPONS.includes(kind(c))), d = GUARDS.filter(k => v.hand.some(c => kind(c) === k)).length;
+  return best * 0.6 + (w ? 2 : 0) + d * 1.3 + (f === 'seer' || f === 'masque' ? 1 : 0);
+}
+function context(v) {
+  const E = {}, trust = {}; for (const f of v.order) { E[f] = edge(v, f, null); const ls = leadersOf(v, f, null); trust[f] = ls.length ? v.turncoats.filter(l => ls.includes(l)).reduce((s, l) => s + (lv(l) >= 4 ? 0.4 : 0.15), 0) : 0; }
+  const later = v.turnOrder.slice(v.turnOrder.indexOf(v.you) + 1).filter(f => !team(v).includes(f)), seen = new Set(), teams = [];
+  for (const f of v.order) if (!seen.has(f)) { const m = R.teamOf(v, f); m.forEach(x => seen.add(x)); teams.push(m); }
+  return { E, trust, later, teams, mine: team(v), teamOf: Object.fromEntries(teams.flatMap((m, i) => m.map(x => [x, i]))), need: R.havensNeeded(v), goals: R.goals(v) };
+}
+const muscle = (v, f, m) => (v.opts.advanced ? m * 0.5 + Math.min(m, f === v.you ? v.lumen : 4) * 0.4 : m);
+const WHERE = Object.fromEntries(R.NODES.map(k => [k, unkey(k)])), NOBODY = {};
+// The same answers as R.present and might, worked out once for the whole chart because judge() runs thousands of times a turn.
+function survey(v) {
+  const at = {}, here = {};
+  for (const k in v.board) { const o = v.board[k], x = at[WHERE[k].t] ??= {}; for (const f in o) x[f] = (x[f] || 0) + o[f].n + o[f].s * stars(v, f); }
+  for (const t in at) { const l = Object.keys(at[t]).filter(f => at[t][f] > 0); here[t] = l.length > 1 && l.includes('masque') && v.opts.adv && t !== STILL && !v.hostile.includes(t) ? l.filter(f => f !== 'masque') : l; }
+  return { might: (t, f) => (at[t] || NOBODY)[f] || 0, here: t => here[t] || [] };
+}
+function beats(v, c, z, a, b, t) {
+  const p = 1 / (1 + Math.exp(-(muscle(v, a, z.might(t, a)) + c.E[a] - muscle(v, b, z.might(t, b)) - c.E[b]) / 2.6));
+  return a === v.you ? p + (1 - p) * Math.min(0.7, c.trust[b]) : b === v.you ? p * (1 - Math.min(0.7, c.trust[a])) : p;
+}
+function judge(v, c) {
+  const f = v.you, z = survey(v), hold = {}, city = z.here('C').includes(f) || z.here('T').includes(f), foesIn = t => z.here(t).filter(x => !c.mine.includes(x)); let sc = 0;
+  const pal = (x, y) => c.teamOf[x] === c.teamOf[y];
+  for (const t of c.goals) {
+    const occ = z.here(t), o = hold[t] = {}; for (const x of occ) { o[x] = 1; for (const y of occ) if (!pal(x, y)) o[x] *= beats(v, c, z, x, y, t); }
+    if (o[f] != null) {
+      const m = muscle(v, f, z.might(t, f)) + c.E[f]; let keep = 1;
+      if (occ.length < 2) for (const g of c.later) keep *= 1 - 0.16 / (1 + Math.exp((m - c.E[g] - 5) / 2.6));
+      o[f] *= keep; sc += o[f] * (10 + (TERR[t].city ? 2 : 0) + (v.opts.flow && 'CTF'.includes(t) ? 1.5 : 0));
+    }
+    for (const x of occ) if (!c.mine.includes(x)) sc -= 2.5 * o[x]; else if (x !== f) sc += 4 * o[x];
+  }
+  for (const m of c.teams) {
+    let d = [1]; for (const t of c.goals) { let p = 0; for (const x of m) p += hold[t][x] || 0; if (!p) continue; p = Math.min(1, p); const n = Array(d.length + 1).fill(0); d.forEach((q, i) => { n[i] += q * (1 - p); n[i + 1] += q * p; }); d = n; }
+    let now = 0, near = d[c.need - 1] || 0; for (let k = c.need; k < d.length; k++) now += d[k];
+    if (m.includes(f)) sc += now * 85 + near * 7; else sc -= now * 75 + near * (m.some(x => c.later.includes(x)) ? 22 : 7);
+  }
+  const rate = city ? 3 : 2;
+  for (const k in v.board) {
+    const g = v.board[k][f]; if (!g) continue;
+    const { t, s } = WHERE[k], n = size(g), foes = t === STILL ? [] : foesIn(t); let p = 1, they = 0; for (const x of foes) { p *= beats(v, c, z, f, x, t); they += z.might(t, x); }
+    if (foes.length) sc -= (1 - p) * n * 1.1 + p * Math.min(n, they * 0.6) * 0.7;
+    if (v.pools[t] && TERR[t].bloom[0] === s) sc += Math.min(v.pools[t], n * rate) * 0.95 * p;
+    if (R.exposed(v, t)) { const ahead = (s - v.storm + 18) % 18; sc -= n * (ahead > 0 && ahead <= 6 ? 0.45 : 0.12) * (f === 'warden' && v.opts.adv ? 0.5 : 1); }
+    if (!c.goals.includes(t) && !v.pools[t]) { let near = 9; for (const h of c.goals) if (STEPS[t][h] < near && (n > 4 || !foesIn(h).length)) near = STEPS[t][h]; sc += Math.min(n, 6) * 0.35 / near; }
+  }
+  return sc;
+}
+const counts = (total, foes) => [...new Set([1, 2, 3, 4, 5, 6, 8, 10, foes + 2, foes + 5, total])].filter(n => n >= 1 && n <= total);
+const useful = (v, c, t) => c.goals.includes(t) || v.pools[t] || t === STILL;
+const foesAt = (v, t) => Math.round(enemiesIn(v, t).reduce((s, g) => s + might(v, t, g), 0));
+function split(v, g, n, hard) { const s = Math.min(g.s, hard ? n : Math.max(0, n - g.n)); return { n: n - s, s }; }
+// `quick` looks at fewer group sizes, for judging what could follow a landing.
+function moves(v, c, wind, quick) {
+  const f = v.you, out = [];
+  for (const from of Object.keys(v.board)) {
+    const g = v.board[from][f]; if (!g) continue; const all = size(g), been = new Set();
+    for (const to of R.reach(v, f, from)) {
+      const t = unkey(to).t; if (!useful(v, c, t)) { if (all < 3 || been.has(t)) continue; been.add(t); }
+      if (v.pools[t] && !c.goals.includes(t) && TERR[t].bloom[0] !== unkey(to).s) continue;
+      const foes = foesAt(v, t), ns = quick ? [all, all - 2] : useful(v, c, t) ? new Set([all, all - 1, all - 2, all - 4, Math.ceil(all / 2), 2, foes + 4]) : [all, all - 2];
+      for (const n of ns) { if (n < 1 || n > all) continue; const h = split(v, g, n, foes > 0); out.push({ x: { a: 'move', from, to, ...h, wind }, v: shift(v, from, to, h) }); }
+    }
+  }
+  for (const m of out) m.sc = judge(m.v, c); return out.sort((p, q) => q.sc - p.sc);
+}
+function ships(v, a, c) {
+  const f = v.you, rs = v.reserves[f], total = size(rs), out = [], price = v.lumen > 16 ? 0.45 : v.lumen > 9 ? 0.6 : 0.75;
+  const nodes = R.NODES.filter(k => R.canLand(v, f, k) && unkey(k).s !== v.storm);
+  for (const to of nodes) {
+    const t = unkey(to).t; if (!total || (!useful(v, c, t) && f !== 'warden')) continue; if (v.pools[t] && !c.goals.includes(t) && TERR[t].bloom[0] !== unkey(to).s) continue;
+    const foes = foesAt(v, t);
+    for (const n of counts(total, foes)) { const cost = R.shipCost(v, f, 'in', t, n); if (cost > a.funds) continue; const h = split(v, rs, n, foes > 0); out.push({ x: { a: 'ship', mode: 'in', to, ...h }, v: shift(v, null, to, h), fee: cost * price + n * 0.12 }); }
+  }
+  if (a.guild) for (const from of Object.keys(v.board)) {
+    const g = v.board[from][f]; if (!g) continue;
+    for (const to of R.NODES) { const t = unkey(to).t; if (t === unkey(from).t || t === STILL || !useful(v, c, t) || !R.canLand(v, f, to, false)) continue; if (v.pools[t] && !c.goals.includes(t) && TERR[t].bloom[0] !== unkey(to).s) continue;
+      for (const n of new Set([size(g), size(g) - 1, size(g) - 3])) { if (n < 1) continue; const cost = R.shipCost(v, f, 'cross', t, n); if (cost > a.funds) continue; const h = split(v, g, n, false); out.push({ x: { a: 'ship', mode: 'cross', from, to, ...h }, v: shift(v, from, to, h), fee: cost * price }); } }
+  }
+  for (const s of out) s.sc = judge(s.v, c) - s.fee; return out.sort((p, q) => q.sc - p.sc);
+}
+function turn(v, a) {
+  const c = context(v), here = judge(v, c), l = a.leaders.filter(x => x.cost <= a.reviveFunds).sort((x, y) => y.cost - x.cost)[0], end = l ? [{ a: 'end', leader: l.id }, { a: 'end' }] : [{ a: 'end' }];
+  const free = !a.moved ? moves(v, c, false) : a.wind ? moves(v, c, true) : [], best = free[0]?.sc ?? -1e9;
+  if (!a.shipped) {
+    // Judge each landing together with the best move that could follow it.
+    const seen = new Set(), S = ships(v, a, c).filter(s => { const k = `${s.x.from || ''}>${s.x.to}`, n = [...seen].filter(z => z.startsWith(k + '#')).length; if (n >= 2) return false; seen.add(`${k}#${n}`); return true; }).slice(0, 7);
+    for (const s of S) if (!a.moved) s.sc = Math.max(s.sc, (moves(s.v, c, false, true)[0]?.sc ?? -1e9) - s.fee);
+    S.sort((p, q) => q.sc - p.sc); if (S[0] && S[0].sc > Math.max(here, best) + 0.5) return [...S.slice(0, 3).map(s => s.x), ...end];
+  }
+  return best > here + (a.moved ? 8 : 0.3) ? [...free.slice(0, 3).map(m => m.x), ...end] : end;
 }
 
 function cardValue(v, c) {
@@ -152,7 +235,10 @@ function cardValue(v, c) {
 export function answers(v) {
   const a = v.ask, f = v.you;
   switch (a.kind) {
-    case 'prophecy': return [{ f: pick(a.others), turn: 3 + Math.floor(rnd() * 5) }];
+    case 'prophecy': {
+      // Weighted by who tends to win, and when. The Union's win at the very end cannot be foretold.
+      const odds = { ferry: 5, ledger: 4, seer: 3, mint: 2, warden: 2 }; return [{ f: pick(a.others.flatMap(x => Array(odds[x]).fill(x))), turn: pick([3, 3, 3, 4, 4, 5, 5, 6]) }];
+    }
     case 'turncoat': return [{ leader: [...a.rivals].sort((x, y) => lv(y) - lv(x))[0] }];
     case 'place': { const at = t => a.nodes.find(k => unkey(k).t === t); return [{ groups: [{ at: at('R'), n: 5 - Math.min(2, a.stars), s: Math.min(2, a.stars) }, { at: at('b'), n: 5 - (a.stars > 2 ? 1 : 0), s: a.stars > 2 ? 1 : 0 }] }]; }
     case 'infiltrate': return [{ at: pick([key('H', 6), key('R', 2), key(STILL, -1)]) }];
@@ -195,7 +281,7 @@ export function answers(v) {
     }
     case 'foresee': { const w = v.hand.some(c => ['blade', 'venom'].includes(kind(c))), d = v.hand.filter(c => ['mail', 'antidote'].includes(kind(c))).length; return [{ el: w && d < 2 ? 'defense' : d ? 'weapon' : 'dial' }]; }
     case 'commit': {
-      const ps = plan(v, { ...a, lock: null, conj: false }, true);
+      const ps = plan(v, { ...a, lock: null, conj: false });
       return ps.map(p => (a.el === 'leader' ? { value: p.leader ?? p.understudy ?? null } : a.el === 'dial' ? { value: p.dial, lumen: p.lumen } : { value: p[a.el] ?? null })).concat([{ value: null }]);
     }
     case 'plan': return plan(v, a);

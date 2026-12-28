@@ -8,7 +8,8 @@ const root = path.join(import.meta.dirname ?? path.dirname(new URL(import.meta.u
 const port = await freePort(), url = `http://127.0.0.1:${port}`;
 // A saved game that stops at the first bid, with people in every seat.
 { const g = new Game({ factions: ['ledger', 'mint'], seed: 5 }); while (g.top.pending.asks[g.waiting()[0]].kind !== 'bid') step(g, g.waiting()[0]);
-  fs.writeFileSync(path.join(dir, 'BBBBB.json'), JSON.stringify({ code: 'BBBBB', opts: {}, timer: 5, players: [{ id: 1, name: 'A', f: 'ledger', bot: false, host: true, token: 'a' }, { id: 2, name: 'B', f: 'mint', bot: false, token: 'b' }], config: g.config, inputs: g.inputs })); }
+  fs.writeFileSync(path.join(dir, 'BBBBB.json'), JSON.stringify({ code: 'BBBBB', opts: {}, timer: 5, players: [{ id: 1, name: 'A', f: 'ledger', bot: false, host: true, token: 'a' }, { id: 2, name: 'B', f: 'mint', bot: false, token: 'b' }], config: g.config, inputs: g.inputs }));
+  const bid = JSON.parse(fs.readFileSync(path.join(dir, 'BBBBB.json'))); fs.writeFileSync(path.join(dir, 'first-bid.txt'), JSON.stringify({ ...bid, timer: 0 })); }
 const proc = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: port, HOST: '127.0.0.1', GYRE_DATA: dir, GYRE_PACE: 20, GYRE_GRACE: 300 }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise(r => proc.stdout.once('data', r));
 test.after(() => { proc.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
@@ -56,9 +57,42 @@ test('leaving a game hands the seat to the computer and the host role to someone
   await post('act', { ...a, type: 'leave' }); await until('handover', () => wb.state.host && wb.state.game.bots.length === 1);
   const gone = wb.state.people.find(p => !p.me); assert.match((await post('act', { ...b, type: 'computer', id: gone.id, on: false })).error, /left the table/); wb.stop();
 });
+
+// A second server whose people are given only a moment to answer.
+const serve = async (d, env) => { const port = await freePort(), p = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: port, HOST: '127.0.0.1', GYRE_DATA: d, GYRE_PACE: 20, ...env }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => p.stdout.on('data', x => /running/.test(x) && r()));
+  return { stop: () => p.kill(), act: (token, m) => fetch(`http://127.0.0.1:${port}/api/act`, { method: 'POST', body: JSON.stringify({ code: 'BBBBB', token, ...m }) }).then(r => r.json()),
+    watch: async token => { const c = new AbortController(), w = { state: null, stop: () => c.abort() }, r = await fetch(`http://127.0.0.1:${port}/api/events?code=BBBBB&token=${token}`, { signal: c.signal }); (async () => { let s = ''; const t = new TextDecoder(); try { for await (const x of r.body) { s += t.decode(x, { stream: true }); const q = s.split('\n\n'); s = q.pop(); for (const y of q) if (y.startsWith('data: ')) w.state = JSON.parse(y.slice(6)); } } catch { /* stopped */ } })(); await until('state', () => w.state); return w; } }; };
+const waitingGame = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gyre-test-')); fs.copyFileSync(path.join(dir, 'first-bid.txt'), path.join(d, 'BBBBB.json')); return d; };
+test('the computer covers for a slow player until they are back', async () => {
+  const d = waitingGame(), s = await serve(d, { GYRE_AWAY: '0.6' });
+  try {
+    await sleep(900); const a = await s.watch('a'); assert.deepEqual(a.state.game.bots, [], 'the clock stops while nobody is connected');
+    const f = a.state.game.auction.turn, tok = f === a.state.game.you ? 'a' : 'b', w = tok === 'a' ? a : await s.watch('b'), id = w.state.people.find(p => p.me).id;
+    for (let i = 0; i < 4; i++) { await sleep(300); await s.act(tok, { type: 'op', op: { op: 'chat', text: 'thinking' } }); } assert.ok(!w.state.game.bots.includes(f), 'anything they do shows they are there');
+    await until('takeover', () => w.state.game.bots.includes(f)); assert.equal(w.state.away, 0.6);
+    await s.act(tok, { type: 'computer', id, on: false }); await until('back', () => !w.state.game.bots.includes(f)); assert.equal(w.state.away, null);
+  } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+});
+test('GYRE_AWAY=0 never takes over', async () => {
+  const d = waitingGame(), s = await serve(d, { GYRE_AWAY: '0' });
+  try { const w = await s.watch('a'); await sleep(700); assert.deepEqual(w.state.game.bots, []); assert.equal(w.state.awayIn, null); } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+});
+test('covering a secret decision does not reveal who had to make it', async () => {
+  let g, seed = 1; const secret = () => !g.S.over && g.view(null).waiting === null;
+  do { g = new Game({ factions: ['ledger', 'mint', 'ferry', 'seer'], seed: seed++ }); while (!g.S.over && !secret()) for (const f of g.S.order) if (!g.S.over && !secret()) step(g, f); } while (g.S.over);
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gyre-test-')), holder = g.waiting()[0], seq = g.S.seq;
+  fs.writeFileSync(path.join(d, 'BBBBB.json'), JSON.stringify({ code: 'BBBBB', opts: {}, timer: 0, players: g.S.order.map((f, i) => ({ id: i + 1, name: f, f, bot: false, host: !i, token: f })), config: g.config, inputs: g.inputs }));
+  const s = await serve(d, { GYRE_AWAY: '0.5' });
+  try { const w = await s.watch(g.S.order.find(f => f !== holder)); assert.equal(w.state.game.waiting, null); await until('answered', () => w.state.game.seq > seq || w.state.game.waiting !== null); assert.deepEqual(w.state.game.bots, []); assert.ok(!w.state.game.log.some(l => /now played by/.test(l.text))); } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+});
 test('chat and switching to the computer and back do not extend the time to bid', async () => {
-  const w = await watch({ code: 'BBBBB', token: 'a' }); await until('state', () => w.state); const f = w.state.game.auction.turn, me = f === 'ledger' ? 'a' : 'b', id = f === 'ledger' ? 1 : 2, seq = w.state.game.seq, t0 = Date.now();
-  const passed = () => w.state.game.log.some(l => /passes/.test(l.text)); let n = 0;
-  while (!passed() && Date.now() - t0 < 8000) { await sleep(400); if (passed()) break; await post('act', { code: 'BBBBB', token: 'a', type: 'op', op: { op: 'chat', text: 'hm' } }); n++; if (n === 3) { await Promise.all([true, false].map(on => post('act', { code: 'BBBBB', token: me, type: 'computer', id, on }))); } }
-  assert.ok(passed(), 'the automatic pass came'); assert.ok(Date.now() - t0 < 6500, `took ${Date.now() - t0} ms`); assert.ok(n > 5); assert.ok(w.state.game.seq > seq); w.stop();
+  // The computer is slow here, so it cannot act in the moment it holds the seat.
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gyre-test-')); fs.writeFileSync(path.join(d, 'BBBBB.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(dir, 'first-bid.txt'))), timer: 5 }));
+  const s = await serve(d, { GYRE_PACE: 3000 });
+  try {
+  const w = await s.watch('a'); const f = w.state.game.auction.turn, me = f === 'ledger' ? 'a' : 'b', id = f === 'ledger' ? 1 : 2, seq = w.state.game.seq, t0 = Date.now();
+  const passed = () => w.state.game.log.some(l => /passes/.test(l.text)); let n = 0, swapped = false;
+  while (!passed() && Date.now() - t0 < 9000) { await sleep(400); if (passed()) break; await s.act('a', { type: 'op', op: { op: 'chat', text: 'hm' } }); n++; if (!swapped && Date.now() - t0 > 3000) { swapped = true; await Promise.all([true, false].map(on => s.act(me, { type: 'computer', id, on }))); } }
+  assert.ok(passed(), 'the automatic pass came'); assert.ok(swapped && Date.now() - t0 < 7500, `took ${Date.now() - t0} ms`); assert.ok(n > 3); assert.ok(w.state.game.seq > seq);
+  } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
 });
