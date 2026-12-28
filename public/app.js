@@ -2,11 +2,13 @@ import { FACTIONS, FIDS, LEADERS, CARDS, KINDS, TERR, OPTIONS, HAVENS, WARDEN_ST
 import * as R from '/shared/rules.js';
 import { drawMap } from './map.js';
 import { guide } from './guide.js';
-import { readNames, translator, raw, INTRO, factionKey } from '/shared/names.js';
+import { readNames, translator, raw, INTRO, factionKey, KEYS } from '/shared/names.js';
 
 const { names, warnings } = readNames(await fetch('/names.json').then(r => r.json()).catch(e => { console.warn('names.json could not be read; using the built-in names.', e); return {}; }));
 for (const w of warnings) console.warn('names.json:', w);
 export const tr = translator(names);
+for (const f of FIDS) FACTIONS[f].color = names.factions[factionKey(f)].colour;
+for (const k in names.colours) document.documentElement.style.setProperty(`--chart-${KEYS.colours[k]}`, names.colours[k]);
 document.title = names.title;
 
 // ---------- tiny DOM helper: every string shown passes through tr() ----------
@@ -19,9 +21,15 @@ export const h = (tag, at, ...kids) => {
 const $ = q => document.querySelector(q), app = $('#app'), dlg = $('#dlg');
 const { key, unkey, size } = R;
 const store = { get: () => { try { return JSON.parse(localStorage.gyre || 'null'); } catch { return null; } }, set: v => { v ? localStorage.gyre = JSON.stringify(v) : localStorage.removeItem('gyre'); } };
-let me = store.get(), st = null, src = null, tab = 'log', d = {}, dKey = null, shell = null, seen = 0, lastBattle = null;
+let me = store.get(), st = null, src = null, tab = 'log', d = {}, dKey = null, shell = null, seen = 0, lastBattle = null, logged = null, starting = false;
 
 const toast = m => { const t = $('#toast'); t.textContent = tr(m); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 4500); };
+// New log lines pop up in the corner, unless the game already shows them elsewhere. They wait while a dialog or another tab hides them.
+function popups(log) {
+  const box = $('#pops'), fresh = logged == null ? [] : log.slice(logged).filter(l => !l.shown); logged = log.length;
+  for (const l of fresh.slice(-8)) { const p = h('p', { class: l.cls ? `pop-${l.cls}` : '' }, l.text), fade = () => setTimeout(() => (dlg.open || document.hidden ? fade() : p.remove()), 7000); box.append(p); fade(); }
+  while (box.children.length > 8) box.firstChild.remove();
+}
 async function post(path, data) {
   try { const r = await fetch('/api/' + path, { method: 'POST', body: JSON.stringify(data) }), j = await r.json(); if (!r.ok) { toast(j.error); return null; } return j; } catch { toast('Cannot reach the server. Check your connection.'); return null; }
 }
@@ -51,7 +59,7 @@ function connect() {
 }
 const invite = () => (new URLSearchParams(location.search).get('join') || '').trim().toUpperCase();
 // Forget the seat here. An invitation to a different table stays in the address until it is used.
-function leave() { if (!invite() || invite() === me?.code) history.replaceState(null, '', '/'); store.set(null); me = st = shell = null; src?.close(); home(); }
+function leave() { if (!invite() || invite() === me?.code) history.replaceState(null, '', '/'); store.set(null); me = st = shell = null; starting = false; $('#pops').replaceChildren(); src?.close(); home(); }
 // Seats the server did not recognise, kept in case it was started without its saved games.
 const parked = () => { try { return JSON.parse(localStorage.gyreParked || '[]'); } catch { return []; } };
 const unpark = s => localStorage.gyreParked = JSON.stringify(parked().filter(x => x.token !== s.token));
@@ -81,7 +89,7 @@ function home() {
 }
 
 // ---------- lobby ----------
-function lobby() {
+function lobby() { starting = true;
   shell = null; app.className = 'lobby'; const mine = st.people.find(p => p.me), taken = f => st.people.find(p => p.f === f);
   const link = `${location.origin}/?join=${st.code}`;
   const pickF = (p) => h('select', { 'aria-label': `Faction for ${raw(p.name)}`, onchange: e => act({ type: 'faction', id: p.me ? undefined : p.id, f: e.target.value || null }) }, h('option', { value: '' }, 'Random faction'), FIDS.map(f => h('option', { value: f, selected: p.f === f, disabled: !!taken(f) && p.f !== f }, fn(f))));
@@ -103,6 +111,7 @@ const factionCard = (f, onpick, on, gone) => h('article', { class: 'faction', st
 // ---------- game ----------
 const PH = { storm: 'Squall', bloom: 'Bloom', parley: 'Bloom', bidding: 'Bidding', revival: 'Move', movement: 'Move', battle: 'Battle', collection: 'Harvest' };
 function makeShell() {
+  logged = null; $('#pops').replaceChildren();
   const chat = h('input', { id: 'say', maxLength: 400, placeholder: 'Message', 'aria-label': 'Message' }), to = h('select', { 'aria-label': 'Send to' });
   const e = shell = { top: h('header', { class: 'bar' }), map: h('div', { class: 'mapwrap' }), act: h('section', { class: 'panel act', 'aria-live': 'polite' }), mine: h('section', { class: 'panel mine' }), seats: h('section', { class: 'panel seats' }), tabs: h('div', { class: 'tabs', role: 'tablist' }), feed: h('div', { class: 'feed', tabindex: '0' }), to,
     form: h('form', { class: 'say', onsubmit: async ev => { ev.preventDefault(); if (chat.value.trim() && await op({ op: 'chat', text: chat.value, to: to.value })) chat.value = ''; } }, to, chat, h('button', {}, 'Send')) };
@@ -111,12 +120,13 @@ function makeShell() {
 }
 function render() {
   if (!st) return; if (!st.game) return lobby(); if (!shell) makeShell();
+  if (starting) { starting = false; logged = 0; showFactions(st.game); }
   const v = st.game, away = v.you && !v.over && v.bots.includes(v.you), a = away ? null : v.ask, k = a ? a.kind + a.id : '-'; if (k !== dKey) { dKey = k; d = {}; if (a && document.hidden) document.title = tr('Your turn · Gyre'); } if (!a || !document.hidden) document.title = tr('Gyre');
   const order = ['Squall', 'Bloom', 'Bidding', 'Move', 'Battle', 'Harvest'];
   shell.top.replaceChildren(h('h1', {}, 'Gyre'), h('span', { class: 'turn' }, v.turn ? `Turn ${v.turn} of ${MAX_TURNS}` : 'Setting up'), h('ol', { class: 'phases' }, order.map(p => h('li', { class: PH[v.phase] === p ? 'on' : '' }, p))), h('span', { class: 'code' }, 'Table ', h('b', {}, raw(st.code))), btn('How to play', () => guide(dlg, h)), btn('Leave', () => confirmLeave(), { class: 'quiet' }));
   const ui = { lit: [], litT: [] }; const body = v.over ? overPanel(v) : away ? awayPanel(v) : a ? (ASK[a.kind] || (() => []))(a, v, ui) : waitPanel(v);
   shell.act.replaceChildren(...[body].flat(9).filter(Boolean)); shell.act.classList.toggle('mineNow', !!a || !!away); if (a && st.awayIn != null) { shell.act.append(h('p', { class: 'hint awaynote' })); awayNote(); }
-  shell.map.replaceChildren(drawMap(v, ui, tr)); mine(v); seats(v); feed(v);
+  shell.map.replaceChildren(drawMap(v, ui, tr)); mine(v); seats(v); feed(v); popups(v.log);
   if (v.lastBattle && lastBattle != null && v.lastBattle.n !== lastBattle) showBattle(v.lastBattle); lastBattle = v.lastBattle?.n || 0;
 }
 const awayPanel = v => [H('The computer is playing for you', st.away ? `You took longer than ${st.away} seconds, so it stepped in to keep the game moving.` : 'It will carry on until you take your seat back.'), row(go('I’m back', () => act({ type: 'computer', id: st.people.find(p => p.me).id, on: false }))), h('div', { class: 'after' }, waitPanel({ ...v, canRetract: false }))];
@@ -151,7 +161,7 @@ const ASK = {
   dial: a => { d.n ??= a.lo; return [H('Dial the squall', `Pick ${a.lo} to ${a.hi}. The other dialler does the same in secret, and the squall moves the total.`), stepper('Your dial', d.n, a.lo, a.hi, x => d.n = x), row(go('Lock it in', () => answer({ n: d.n })))]; },
   barometer: () => { d.n ??= 0; return [H('Play the Barometer?', 'Decide exactly how far the squall moves this turn.'), stepper('Sectors', d.n, 0, 10, x => d.n = x), row(go(`Move it ${d.n}`, () => answer({ n: d.n })), btn('Keep the card', () => answer({ n: null })))]; },
   charge: () => [H('Set off the Breaching Charge?', 'The squall has been dialled but has not moved yet. This destroys the Breakwater and every crew on it. The Lagoon, Lanternmouth and Inkwharf lose their shelter for the rest of the game.'), row(go('Set it off', () => answer({ use: true })), btn('Keep the card', () => answer({ use: false })))],
-  tow: (a, v, ui) => { ui.litT = Object.keys(TERR); ui.sel = d.k; ui.click = k => { d.k = k; render(); }; return [H('Place an extra Undertow', 'It drowns crews only in open water. Yours may ride it.'), row(go(d.k ? `Send it to ${tn(unkey(d.k).t)}` : 'Choose on the chart', () => answer({ t: unkey(d.k).t }), { disabled: !d.k }), btn('Do not place it', () => answer({ t: null })))]; },
+  tow: (a, v, ui) => { ui.litT = Object.keys(TERR); ui.sel = d.k; ui.click = k => { d.k = k; render(); }; return [H('Place an extra Undertow', 'It destroys crews only in open water. Yours may ride it.'), row(go(d.k ? `Send it to ${tn(unkey(d.k).t)}` : 'Choose on the chart', () => answer({ t: unkey(d.k).t }), { disabled: !d.k }), btn('Do not place it', () => answer({ t: null })))]; },
   ride: (a, v, ui) => { d.n ??= a.have.n; d.s ??= a.have.s; ui.lit = a.dests; ui.sel = d.to; ui.click = k => { if (a.dests.includes(k)) { d.to = k; render(); } }; return [H('Ride the Undertow', `Your crews in ${tn(a.from)} can go to any territory.`), crewSteppers(a.have, d), row(go(d.to ? `Ride to ${nodeName(d.to)}` : 'Choose on the chart', () => answer({ to: d.to, n: d.n, s: d.s }), { disabled: !d.to || !(d.n + d.s) }), btn('Stay put', () => answer({ to: null })))]; },
   parley: (a, v) => {
     d.m ??= []; const ally = R.alliesOf(v, v.you);
@@ -234,6 +244,11 @@ function planPanel(a, v) {
   return [...body, h('p', { class: 'sum' }, `Total if your leader lives: ${(d.dial || 0) + val + (d.conj ? 2 : 0)}`), row(go('Commit plan', () => answer({ ...(typeof d.who === 'string' ? { leader: d.who } : { understudy: d.who }), weapon: led ? d.w : null, defense: led ? d.d : null, dial: d.dial || 0, lumen: d.lumen || 0, conj: !!d.conj })))];
 }
 const planText = p => [`number ${p.dial}`, p.leader ? `${LEADERS[p.leader].name} (${LEADERS[p.leader].v})` : p.understudy != null ? cardName(p.understudy) : 'no leader', p.conj && 'the Conjunction', p.weapon != null && cardName(p.weapon), p.defense != null && cardName(p.defense), p.lumen && `${p.lumen} lumen`].filter(Boolean).join(', ');
+// Shown once, when a game starts: your own powers in full and a line about everyone else.
+function showFactions(v) {
+  const card = f => { const mine = f === v.you; return h('section', { class: 'side won' + (mine ? ' mine' : ''), style: `--c:${F(f).color}` }, h('h3', {}, badge(f), fn(f), mine && ' (you)'), mine ? h('ul', {}, F(f).powers.map(p => h('li', {}, p)), v.opts.adv && h('li', {}, F(f).adv)) : h('p', {}, F(f).brief)); };
+  dlg.replaceChildren(h('h2', {}, 'Factions in this game'), h('div', { class: 'versus' }, [...v.order].sort((a, b) => (b === v.you) - (a === v.you)).map(card)), row(go('Start playing', () => dlg.close()))); if (!dlg.open) dlg.showModal();
+}
 function showBattle(b) {
   if (dlg.open) return; const side = f => h('div', { class: 'side' + (b.winner === f ? ' won' : ''), style: `--c:${F(f).color}` }, h('h3', {}, badge(f), fn(f)), h('p', { class: 'big' }, String(b.totals?.[f] ?? b.plans[f].dial)), h('p', {}, planText(b.plans[f])));
   dlg.replaceChildren(h('h2', {}, `Battle in ${tn(b.t)}`), h('div', { class: 'versus' }, side(b.agg), side(b.def)), h('p', {}, { battle: `${fn(b.winner)} won.`, treachery: `Treachery! ${fn(b.winner)} won without loss.`, 'double treachery': 'Both leaders turned coat. Everyone lost.', explosion: 'Sunlance met Mail. Nothing there survived.' }[b.how] || ''), b.killed.length > 0 && h('p', {}, `Leaders lost: ${b.killed.map(l => LEADERS[l].name).join(', ')}.`), row(go('Close', () => dlg.close()))); dlg.showModal();
@@ -257,7 +272,7 @@ function special(v) {
   const c = vetoesOf(v)[0]; if (c === undefined) return null;
   if (v.you === 'mint') return btn('Veto: recover for free', () => reviveDialog(v, 'Recover with a Veto', 3, x => ({ op: 'special', card: c, ...x })));
   if (v.you === 'ledger') return btn('Veto: swap cards', () => { let to = v.order.find(f => f !== v.you); const give = new Set(); form('Swap cards', ['Take cards at random from one player, giving one back for each.', pickPlayer(v, x => to = x), h('div', { class: 'checks' }, v.hand.filter(x => x !== c).map(x => check(`Give ${cardName(x)}`, y => (y ? give.add(x) : give.delete(x)))))], 'Swap', () => op({ op: 'special', card: c, to, give: [...give] })); });
-  if (v.you === 'warden') return btn('Veto: call an Undertow', () => { const s = h('select', {}, Object.keys(TERR).map(t => h('option', { value: t }, tn(t)))); form('Call an Undertow', ['It drowns crews only in open water.', s], 'Call it', () => op({ op: 'special', card: c, t: s.value })); });
+  if (v.you === 'warden') return btn('Veto: call an Undertow', () => { const s = h('select', {}, Object.keys(TERR).map(t => h('option', { value: t }, tn(t)))); form('Call an Undertow', ['It destroys crews only in open water.', s], 'Call it', () => op({ op: 'special', card: c, t: s.value })); });
 }
 const pickPlayer = (v, set, list = v.order.filter(f => f !== v.you)) => h('select', { 'aria-label': 'Player', onchange: e => set(e.target.value) }, list.map(f => h('option', { value: f }, fn(f))));
 const check = (t, on) => h('label', { class: 'opt' }, h('input', { type: 'checkbox', onchange: e => on(e.target.checked) }), h('span', {}, t));

@@ -4,6 +4,7 @@ export const FACTIONS = {
   seer: {
     name: 'The Orrery', color: '#4fb389', glyph: '◎', start: 10, free: 2,
     blurb: 'Tide-astronomers who read what has not happened yet.',
+    brief: 'Sees cards before the bidding, the next bloom, and part of an opponent’s battle plan.',
     leaders: [['Ione Marrable', 5], ['Cassian Threlkeld', 5], ['Odile Farrow', 4], ['Tam Quillon', 2], ['Wren Ashdown', 1]],
     powers: [
       'Bidding: see each Intrigue card before anyone bids on it.',
@@ -15,6 +16,7 @@ export const FACTIONS = {
   ledger: {
     name: 'The Black Ledger', color: '#7d8597', glyph: '✒', start: 10, free: 2,
     blurb: 'Blackmailers. Everybody owes them something.',
+    brief: 'Has more turncoats, holds up to 8 Intrigue cards, and draws a free one with each it buys.',
     leaders: [['Sabine Croke', 6], ['Mortimer Vail', 4], ['Hester Pyke', 3], ['Lucan Drabble', 2], ['Nib', 1]],
     powers: [
       'Every rival leader you draw at the start is in your pay, not just one.',
@@ -25,6 +27,7 @@ export const FACTIONS = {
   mint: {
     name: 'The Sovereign Mint', color: '#d9564a', glyph: '♛', start: 10, free: 1, stars: 5, starName: 'Gilded Guard',
     blurb: 'Bankers to every port. They own the auction house, too.',
+    brief: 'Collects the lumen other players pay for Intrigue cards.',
     leaders: [['Augusta Bellwether', 6], ['Colonel Rusk', 5], ['Philippa Stane', 3], ['Dorian Weir', 3], ['Otto Lamb', 2]],
     powers: ['Whenever another player pays for an Intrigue card, they pay you.'],
     ally: 'You may pay for your allies’ cards, revivals and shipments.',
@@ -33,6 +36,7 @@ export const FACTIONS = {
   ferry: {
     name: 'The Ferrymen’s Union', color: '#e08b3c', glyph: '⚓', start: 5, free: 1,
     blurb: 'Nothing crosses the water without their stamp.',
+    brief: 'Ships at half price, is paid when others ship, and wins if nobody else has by the end.',
     leaders: [['Big Anselm Roe', 5], ['Juno Slack', 3], ['Pilot Marchetti', 3], ['Edda Finch', 2], ['The Apprentice', 1]],
     powers: [
       'Ship to the chart, across the chart, or back to reserve, all at half price.',
@@ -44,11 +48,12 @@ export const FACTIONS = {
   warden: {
     name: 'The Kelp Wardens', color: '#d8bd45', glyph: '❦', start: 3, free: 3, stars: 3, starName: 'Riptide Divers',
     blurb: 'Reef farmers who were here first and would like you to leave.',
+    brief: 'Moves two territories, lands for free near the Long Drift, and rides the Undertow.',
     leaders: [['Bram Holloway', 7], ['Senna Oake', 6], ['Marl', 5], ['Granny Tansy', 3], ['Little Fitch', 2]],
     powers: [
       'Move two territories instead of one.',
       'Bring reserves on for free, within two territories of the Long Drift. This is your only way to land.',
-      'The Undertow does not drown your crews. They may ride it to any territory.',
+      'The Undertow does not destroy your crews. They may ride it to any territory.',
       'If the last turn ends with nobody but you in Rootholm and Farholm, and no Ledger, Orrery or Mint crews in Ferry Rock, you win.'],
     ally: 'The Undertow spares your allies. They share your end-of-game win.',
     adv: 'Riptide Divers: three starred crews count double. You place extra Undertows and lose only half your crews to the squall.',
@@ -56,6 +61,7 @@ export const FACTIONS = {
   masque: {
     name: 'The Masque', color: '#7e8be0', glyph: '❖', start: 5, free: 1,
     blurb: 'A touring theatre company. The play is always about you.',
+    brief: 'Can win by naming the winner in advance, lands free crews when others ship, and controls a card its opponent plays.',
     leaders: [['Leocadia Finn', 5], ['Barnaby Thrupp', 5], ['Isolde Garrick', 5], ['Mr. Pantaloon', 5], ['The Prompter', 5]],
     powers: [
       'Before the game, write down who will win and on which turn. If you are right, you win instead.',

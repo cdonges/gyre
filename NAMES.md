@@ -157,3 +157,24 @@ A card that shares its type's name, such as the only Sunlance, has no constant o
 | `TERM_16` | envelope | `FACTION_6` guessing the winner |
 | `TERM_17` | conjunction | `FACTION_1` adding +2 to a leader |
 | `TERM_18` | incognito | `FACTION_6` sharing territories in peace |
+| `TERM_19` | open water | Territory the squall and undertows can reach |
+| `TERM_20` | sheltered water | Water safe from the squall while `PLACE_21` stands |
+| `TERM_21` | port | A haven that gives hydrofoils; shown after `TERM_13` |
+| `TERM_22` | always calm | Describes the centre of the chart, where nobody can fight or be harmed |
+
+## Colours
+
+The colours of the chart, each written as `#` and six hex digits. Each faction also has a `colour`, used for its crews and badges.
+
+| Constant | Built-in colour | What it colours |
+| --- | --- | --- |
+| `COLOUR_1` | #2b7583 | `TERM_19` |
+| `COLOUR_2` | #5fb3a8 | `TERM_20` |
+| `COLOUR_3` | #8d7680 | `TERM_4` |
+| `COLOUR_4` | #6f5a69 | `PLACE_21`, while it stands |
+| `COLOUR_5` | #a39a9c | `PLACE_21`, once destroyed |
+| `COLOUR_6` | #e9b65c | `TERM_2` |
+| `COLOUR_7` | #dcebe6 | `PLACE_1` |
+| `COLOUR_8` | #0c2530 | Borders and the rim of the chart |
+| `COLOUR_9` | #1a2126 | `TERM_5`, drawn half see-through |
+| `COLOUR_10` | #c8f26a | `TERM_1` and the marks where it can appear |

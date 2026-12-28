@@ -100,9 +100,10 @@ export class Game {
   // ---------- small helpers ----------
   rand(n) { let t = (this.S.rng = (this.S.rng + 0x6D2B79F5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return Math.floor(((t ^ (t >>> 14)) >>> 0) / 4294967296 * n); }
   shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = this.rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-  log(text, cls) {
+  // `shown` marks lines the browser already shows elsewhere, such as in the battle window, so they get no popup.
+  log(text, cls, shown) {
     // Written with singular verbs; the browser adjusts them for factions marked plural in names.json.
-    this.S.log.push({ i: this.S.log.length, turn: this.S.turn, text, cls });
+    this.S.log.push({ i: this.S.log.length, turn: this.S.turn, text, cls, shown });
   }
   note(f, text) { this.S.notes[f]?.push({ turn: this.S.turn, text }); }
   in(f) { return this.S.order.includes(f); }
@@ -176,7 +177,7 @@ export class Game {
     const S = this.S;
     yield* this.setup();
     for (S.turn = 1; S.turn <= MAX_TURNS; S.turn++) {
-      this.log(`Turn ${S.turn}`, 'turn');
+      this.log(`Turn ${S.turn}`, 'turn', true);
       S.used = {}; S.hostile = S.hostile.filter(t => size(tokensIn(S, t, 'masque')));
       yield* this.stormRound();
       yield* this.bloomRound();
@@ -429,7 +430,7 @@ export class Game {
             return { bid: a.bid, veto };
           },
         });
-        if (a.bid == null) { au.passed.push(f); this.log(`${fname(f)} passes.`, 'minor'); } else { au.high = { f, amt: a.bid, veto: a.veto }; au.passed = []; this.log(`${fname(f)} bids ${a.bid}.`, 'minor'); }
+        if (a.bid == null) { au.passed.push(f); this.log(`${fname(f)} passes.`, 'minor', true); } else { au.high = { f, amt: a.bid, veto: a.veto }; au.passed = []; this.log(`${fname(f)} bids ${a.bid}.`, 'minor', true); }
         au.turn = next(f);
       }
       if (!au.high) { this.log('Nobody wants it. The remaining cards go back on the deck.'); break; }
@@ -694,7 +695,7 @@ export class Game {
       P = { ...P, ...(yield { [opp(whole)]: ask(opp(whole)) }) };
     } else P = yield { [agg]: ask(agg), [def]: ask(def) };
     b.plans = P;
-    for (const f of both) this.log(`${fname(f)} plays ${this.planText(P[f])}.`, 'battle');
+    for (const f of both) this.log(`${fname(f)} plays ${this.planText(P[f])}.`, 'battle', true);
 
     const serving = both.map(f => P[f].leader).filter(l => l && S.captives[l]);
     // Turncoats
@@ -711,18 +712,18 @@ export class Game {
     const res = S.lastBattle = { t, agg, def, plans: P, turn: S.turn, winner: null, killed: [], n: (S.lastBattle?.n || 0) + 1, force: { [agg]: this.force(agg), [def]: this.force(def) } };
     if (betrayed.length === 2) {
       res.how = 'double treachery';
-      this.log('Both leaders turn coat! Everyone loses.', 'boom');
+      this.log('Both leaders turn coat! Everyone loses.', 'boom', true);
       for (const f of both) { this.spend(f, P[f]); this.kill(P[f].leader); res.killed.push(P[f].leader); this.routed(f); this.dump(f, P[f]); }
     } else if (betrayed.length === 1) {
       const loser = betrayed[0], win = opp(loser), l = P[loser].leader;
       res.how = 'treachery'; res.winner = win; res.killed.push(l);
-      this.log(`Treachery! ${lname(l)} was in ${allied(S, win, 'ledger') && S.turncoats.ledger.includes(l) && ca.ledger?.call ? 'the Black Ledger' : fname(win)}’s pay. ${fname(win)} wins without loss.`, 'boom');
+      this.log(`Treachery! ${lname(l)} was in ${allied(S, win, 'ledger') && S.turncoats.ledger.includes(l) && ca.ledger?.call ? 'the Black Ledger' : fname(win)}’s pay. ${fname(win)} wins without loss.`, 'boom', true);
       this.spend(loser, P[loser]);
       this.kill(l); this.routed(loser); this.dump(loser, P[loser]); S.lumen[win] += LEADERS[l].v;
       yield* this.spoils(win, loser, { ...P[win], dial: 0, lumen: 0 }, true);
     } else if (both.some(f => kind(P[f].weapon) === 'lance') && both.some(f => kind(P[f].defense) === 'mail')) {
       res.how = 'explosion';
-      this.log(`Sunlance meets Mail. ${tname(t)} is burned clean.`, 'boom');
+      this.log(`Sunlance meets Mail. ${tname(t)} is burned clean.`, 'boom', true);
       for (const f of both) { this.spend(f, P[f]); if (P[f].leader) { this.kill(P[f].leader); res.killed.push(P[f].leader); } if (P[f].conj) S.conjDead = true; this.dump(f, P[f]); }
       for (const f of S.order) { const n = this.drownAll(f, t); if (both.includes(f)) this.bled(f, n); }
       delete S.pools[t];
@@ -733,8 +734,8 @@ export class Game {
       const win = T[agg] >= T[def] ? agg : def, loser = opp(win);
       Object.assign(res, { how: 'battle', winner: win, totals: T });
       let bounty = 0;
-      for (const f of both) if (D[f] && P[f].leader) { this.kill(P[f].leader); res.killed.push(P[f].leader); bounty += LEADERS[P[f].leader].v; this.log(`${lname(P[f].leader)} is killed.`); }
-      this.log(`${fname(win)} wins, ${T[win]} to ${T[loser]}.`, 'battle');
+      for (const f of both) if (D[f] && P[f].leader) { this.kill(P[f].leader); res.killed.push(P[f].leader); bounty += LEADERS[P[f].leader].v; this.log(`${lname(P[f].leader)} is killed.`, '', true); }
+      this.log(`${fname(win)} wins, ${T[win]} to ${T[loser]}.`, 'battle', true);
       for (const f of both) this.spend(f, P[f]);
       this.routed(loser); this.dump(loser, P[loser]);
       if (bounty) { S.lumen[win] += bounty; this.log(`${fname(win)} collects ${bounty} lumen for the fallen.`); }
@@ -842,7 +843,7 @@ export class Game {
     }
     if (S.opts.flow) for (const [t, n] of [['C', 2], ['T', 2], ['F', 1]]) for (const f of present(S, t)) { S.lumen[f] += n; this.log(`${fname(f)} collects ${n} from ${tname(t)}.`); }
   }
-  end(winners, reason) { this.S.over = { winners, reason }; this.S.phase = 'over'; this.log(`${winners.map(fname).join(' and ')} win${winners.length > 1 ? '' : 's'}: ${reason}`, 'boom'); return true; }
+  end(winners, reason) { this.S.over = { winners, reason }; this.S.phase = 'over'; this.log(`${winners.map(fname).join(' and ')} win${winners.length > 1 ? '' : 's'}: ${reason}`, 'boom', true); return true; }
   checkWin() {
     const S = this.S, need = R.havensNeeded(S);
     const teams = [...S.alliances, ...S.order.filter(f => !alliesOf(S, f).length).map(f => [f])];

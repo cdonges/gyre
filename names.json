@@ -6,39 +6,45 @@
       "name": "The Orrery",
       "short": "Orrery",
       "plural": false,
-      "tagline": "Tide-astronomers who read what has not happened yet."
+      "tagline": "Tide-astronomers who read what has not happened yet.",
+      "colour": "#4fb389"
     },
     "FACTION_2": {
       "name": "The Black Ledger",
       "short": "Ledger",
       "plural": false,
-      "tagline": "Blackmailers. Everybody owes them something."
+      "tagline": "Blackmailers. Everybody owes them something.",
+      "colour": "#7d8597"
     },
     "FACTION_3": {
       "name": "The Sovereign Mint",
       "short": "Mint",
       "plural": false,
       "tagline": "Bankers to every port. They own the auction house, too.",
+      "colour": "#d9564a",
       "starredCrews": "Gilded Guard"
     },
     "FACTION_4": {
       "name": "The Ferrymen’s Union",
       "short": "Ferrymen",
       "plural": false,
-      "tagline": "Nothing crosses the water without their stamp."
+      "tagline": "Nothing crosses the water without their stamp.",
+      "colour": "#e08b3c"
     },
     "FACTION_5": {
       "name": "The Kelp Wardens",
       "short": "Wardens",
       "plural": true,
       "tagline": "Reef farmers who were here first and would like you to leave.",
+      "colour": "#d8bd45",
       "starredCrews": "Riptide Divers"
     },
     "FACTION_6": {
       "name": "The Masque",
       "short": "Masque",
       "plural": false,
-      "tagline": "A touring theatre company. The play is always about you."
+      "tagline": "A touring theatre company. The play is always about you.",
+      "colour": "#7e8be0"
     }
   },
   "leaders": {
@@ -260,6 +266,34 @@
     "TERM_18": {
       "singular": "incognito",
       "plural": "incognito"
+    },
+    "TERM_19": {
+      "singular": "open water",
+      "plural": "open water"
+    },
+    "TERM_20": {
+      "singular": "sheltered water",
+      "plural": "sheltered water"
+    },
+    "TERM_21": {
+      "singular": "port",
+      "plural": "ports"
+    },
+    "TERM_22": {
+      "singular": "always calm",
+      "plural": "always calm"
     }
+  },
+  "colours": {
+    "COLOUR_1": "#2b7583",
+    "COLOUR_2": "#5fb3a8",
+    "COLOUR_3": "#8d7680",
+    "COLOUR_4": "#6f5a69",
+    "COLOUR_5": "#a39a9c",
+    "COLOUR_6": "#e9b65c",
+    "COLOUR_7": "#dcebe6",
+    "COLOUR_8": "#0c2530",
+    "COLOUR_9": "#1a2126",
+    "COLOUR_10": "#c8f26a"
   }
 }

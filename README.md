@@ -43,6 +43,7 @@ Every name lives in `names.json`: the title, factions, leaders, places, cards an
 - To use another names file, start the server with `GYRE_NAMES=<file>`.
 - `short` is used in lists, such as "no Ledger, Orrery or Mint crews".
 - Set `plural` to `true` for a name like "The Kelp Wardens", so the log says "win" and not "wins".
+- `colours` sets the colours of the chart, and each faction's `colour` its crews and badges. Write them like `#2b7583`.
 - Keep place names short, because they have to fit on the chart.
 - Delete a line to go back to the built-in name. If something is wrong with the file, the server says so when it starts and uses the built-in name.
 

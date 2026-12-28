@@ -8,12 +8,18 @@ export const INTRO = 'Six factions, five havens, one squall that never stops tur
 export const TERMS = [
   ['lumen', 'lumen'], ['haven', 'havens'], ['crew', 'crews'], ['reef', 'reefs'], ['squall', 'squalls'], ['bloom', 'blooms'], ['undertow', 'undertows'], ['parley', 'parleys'],
   ['alms', 'alms'], ['harvest', 'harvests'], ['turncoat', 'turncoats'], ['hostage', 'hostages'], ['hydrofoil', 'hydrofoils'], ['intrigue', 'intrigue'], ['cue', 'cues'], ['envelope', 'envelopes'], ['conjunction', 'conjunctions'], ['incognito', 'incognito'],
+  ['open water', 'open water'], ['sheltered water', 'sheltered water'], ['port', 'ports'], ['always calm', 'always calm'],
 ];
+// Chart colours. The browser sets each one as the CSS variable --chart-<name>.
+export const COLOURS = {
+  open: '#2b7583', sheltered: '#5fb3a8', reef: '#8d7680', wall: '#6f5a69', broken: '#a39a9c', haven: '#e9b65c', centre: '#dcebe6', line: '#0c2530', squall: '#1a2126', lumen: '#c8f26a',
+};
+const HEX = /^#[0-9a-f]{6}$/i;
 const uniq = a => [...new Set(a)];
 const SHORT = { seer: 'Orrery', ledger: 'Ledger', mint: 'Mint', ferry: 'Ferrymen', warden: 'Wardens', masque: 'Masque' };
 const KIND_PLURAL = { veto: 'Vetoes' };
 
-// names.json refers to everything by a constant, numbered in the order of data.js and TERMS above. NAMES.md lists them.
+// names.json refers to everything by a constant, numbered in the order of data.js, TERMS and COLOURS above. NAMES.md lists them.
 const number = (prefix, list) => Object.fromEntries(list.map((x, i) => [`${prefix}_${i + 1}`, x]));
 export const KEYS = {
   factions: number('FACTION', FIDS),
@@ -22,18 +28,20 @@ export const KEYS = {
   cardTypes: number('CARD_TYPE', Object.keys(KINDS)),
   cards: number('CARD', CARDS.map(c => c.name).filter(n => !Object.values(KINDS).some(k => k.name === n))),
   terms: number('TERM', TERMS.map(t => t[0])),
+  colours: number('COLOUR', Object.keys(COLOURS)),
 };
 export const factionKey = id => `FACTION_${FIDS.indexOf(id) + 1}`;
 const each = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fn(v)]));
 
 export const defaults = () => ({
   title: TITLE, introduction: INTRO,
-  factions: each(KEYS.factions, id => { const f = FACTIONS[id]; return { name: f.name, short: SHORT[id], plural: id === 'warden', tagline: f.blurb, ...(f.starName ? { starredCrews: f.starName } : {}) }; }),
+  factions: each(KEYS.factions, id => { const f = FACTIONS[id]; return { name: f.name, short: SHORT[id], plural: id === 'warden', tagline: f.blurb, colour: f.color, ...(f.starName ? { starredCrews: f.starName } : {}) }; }),
   leaders: { ...KEYS.leaders },
   places: { ...KEYS.places },
   cardTypes: each(KEYS.cardTypes, k => ({ singular: KINDS[k].name, plural: KIND_PLURAL[k] || KINDS[k].name + 's' })),
   cards: { ...KEYS.cards },
   terms: each(KEYS.terms, w => { const [singular, plural] = TERMS.find(t => t[0] === w); return { singular, plural }; }),
+  colours: each(KEYS.colours, k => COLOURS[k]),
 });
 
 // Fill gaps from the defaults and report anything unusable, so a slip in the file never stops a game.
@@ -47,6 +55,7 @@ export function readNames(raw) {
       return Object.fromEntries(Object.keys(d).map(k => [k, merge(d[k], Object.hasOwn(r, k) ? r[k] : undefined, path ? `${path} > ${k}` : k)]));
     }
     if (typeof r !== typeof d || (typeof r === 'string' && !r.trim())) { warnings.push(`${path} is not usable; using “${d}”.`); return d; }
+    if (HEX.test(d) && !HEX.test(r.trim())) { warnings.push(`${path} should be a colour like ${d}; using that.`); return d; }
     return typeof r === 'string' ? r.trim() : r;
   };
   const names = merge(base, raw ?? {}, '');

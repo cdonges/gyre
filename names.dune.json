@@ -6,39 +6,45 @@
       "name": "Atreides",
       "short": "Atreides",
       "plural": true,
-      "tagline": "The noble House of Atreides."
+      "tagline": "The noble House of Atreides.",
+      "colour": "#4fb389"
     },
     "FACTION_2": {
       "name": "Harkonnen",
       "short": "Harkonnen",
       "plural": false,
-      "tagline": "The House Harkonnen, masters of treachery."
+      "tagline": "The House Harkonnen, masters of treachery.",
+      "colour": "#7d8597"
     },
     "FACTION_3": {
       "name": "Emperor",
       "short": "Emperor",
       "plural": false,
       "tagline": "The Emperor, with access to great wealth.",
+      "colour": "#d9564a",
       "starredCrews": "Sardaukar"
     },
     "FACTION_4": {
       "name": "Guild",
       "short": "Guild",
       "plural": false,
-      "tagline": "The Guild controls shipment across Dune."
+      "tagline": "The Guild controls shipment across Dune.",
+      "colour": "#e08b3c"
     },
     "FACTION_5": {
       "name": "Fremen",
       "short": "Fremen",
       "plural": true,
       "tagline": "The native people of Dune.",
+      "colour": "#d8bd45",
       "starredCrews": "Fedaykin"
     },
     "FACTION_6": {
       "name": "Bene Gesserit",
       "short": "Bene Gesserit",
       "plural": true,
-      "tagline": "The ancient Bene Gesserit sisterhood."
+      "tagline": "The ancient Bene Gesserit sisterhood.",
+      "colour": "#7e8be0"
     }
   },
   "leaders": {
@@ -260,6 +266,34 @@
     "TERM_18": {
       "singular": "coexisting",
       "plural": "coexisting"
+    },
+    "TERM_19": {
+      "singular": "open sand",
+      "plural": "open sand"
+    },
+    "TERM_20": {
+      "singular": "sheltered sand",
+      "plural": "sheltered sand"
+    },
+    "TERM_21": {
+      "singular": "base",
+      "plural": "bases"
+    },
+    "TERM_22": {
+      "singular": "always safe",
+      "plural": "always safe"
     }
+  },
+  "colours": {
+    "COLOUR_1": "#c99a55",
+    "COLOUR_2": "#dfbf87",
+    "COLOUR_3": "#80604e",
+    "COLOUR_4": "#5a4036",
+    "COLOUR_5": "#a8968a",
+    "COLOUR_6": "#efe3c8",
+    "COLOUR_7": "#d3e6ee",
+    "COLOUR_8": "#2e1c12",
+    "COLOUR_9": "#3a2114",
+    "COLOUR_10": "#c8380a"
   }
 }

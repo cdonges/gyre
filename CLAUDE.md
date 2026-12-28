@@ -19,7 +19,7 @@ After changing the engine, shared rules or AI, run the tests **and** a few hundr
 
 - `shared/data.js`: factions, leaders, cards, options and the chart (five strings of 18 letters, one per cell)
 - `shared/rules.js`: pure rule maths used by server, AI and browser
-- `shared/names.js`, `names.json`: display names, keyed by constants (`FACTION_1`, `LEADER_1`, `PLACE_1`, `CARD_TYPE_1`, `CARD_1`, `TERM_1`); `NAMES.md` says what each is
+- `shared/names.js`, `names.json`: display names, keyed by constants (`FACTION_1`, `LEADER_1`, `PLACE_1`, `CARD_TYPE_1`, `CARD_1`, `TERM_1`), and colours (`COLOUR_1`); `NAMES.md` says what each is
 - `server/engine.js`: the whole game as a generator
 - `server/ai.js`: computer players. Movement judges the whole chart after each option (`judge`); battle plans are played against sampled opponents (`plan`). Measure changes with `test/arena.js` over 1,000 or more games: smaller runs are mostly noise
 - `server/index.js`: HTTP, lobbies, server-sent events, saves
@@ -40,7 +40,7 @@ After changing the engine, shared rules or AI, run the tests **and** a few hundr
 - **Built-in names everywhere in code.** Logs, saves and logic use the names in `data.js`. `tr()` swaps in `names.json` only when the browser shows text. Never base logic on log text.
 - Write log lines with singular verbs, even for the Kelp Wardens; `tr()` fixes plurals.
 - Wrap text typed by players in `raw()` so it is not renamed. Build DOM with `h()`, which escapes and translates; don't use `innerHTML`.
-- The constants in the names files are numbered by order in `data.js` and `TERMS`, so add new entries at the end of their list; inserting one renumbers the user's names. After adding or renaming one, update `NAMES.md` (a test checks it) and `names.json`, keeping any names the user has changed.
+- The constants in the names files are numbered by order in `data.js`, `TERMS` and `COLOURS`, so add new entries at the end of their list; inserting one renumbers the user's names. After adding or renaming one, update `NAMES.md` (a test checks it) and `names.json`, keeping any names the user has changed.
 
 ## Rules and content
 

@@ -30,7 +30,7 @@ export const nodeAt = k => center[k];
 export function drawMap(v, ui = {}, tr = x => x) {
   const svg = s('svg', { viewBox: '0 0 1080 1080', class: 'chart', role: 'group', 'aria-label': 'The chart' });
   svg.append(s('defs', {},
-    s('radialGradient', { id: 'glow' }, s('stop', { offset: '0', 'stop-color': '#f2ffc4' }), s('stop', { offset: '.45', 'stop-color': '#c8f26a', 'stop-opacity': '.85' }), s('stop', { offset: '1', 'stop-color': '#c8f26a', 'stop-opacity': '0' })),
+    s('radialGradient', { id: 'glow' }, s('stop', { offset: '0', class: 'glow0' }), s('stop', { offset: '.45', class: 'glow1', 'stop-opacity': '.85' }), s('stop', { offset: '1', class: 'glow1', 'stop-opacity': '0' })),
     s('pattern', { id: 'reef', width: 9, height: 9, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(35)' }, s('path', { d: 'M0 2h5M4 6.500h5', stroke: '#2b1f2b', 'stroke-width': 1.3, opacity: .32 })),
     s('pattern', { id: 'waves', width: 34, height: 16, patternUnits: 'userSpaceOnUse' }, s('path', { d: 'M0 8q8.500 -6 17 0t17 0', fill: 'none', stroke: '#fff', 'stroke-width': .8, opacity: .11 })),
     s('pattern', { id: 'rain', width: 11, height: 11, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(24)' }, s('path', { d: 'M2 0v7M7 4v7', stroke: '#fff', 'stroke-width': 1.3, opacity: .5 }))));
@@ -72,9 +72,9 @@ export function drawMap(v, ui = {}, tr = x => x) {
   for (const k in v.board) {
     const fs = Object.keys(v.board[k]), [x, y] = center[k];
     fs.forEach((f, i) => {
-      const g = v.board[k][f], cx = x + (i - (fs.length - 1) / 2) * 25, cy = y + 4;
+      const g = v.board[k][f], cx = x + (i - (fs.length - 1) / 2) * Math.min(31, 125 / (fs.length - 1 || 1)), cy = y + 4;
       svg.append(s('g', { class: 'crew' + (f === 'masque' && v.opts.adv && fs.length > 1 && !v.hostile.includes(unkey(k).t) ? ' ghost' : ''), 'pointer-events': 'none' },
-        s('circle', { cx, cy, r: 13, fill: FACTIONS[f].color }), s('text', { x: cx, y: cy + 5 }, g.n + g.s), g.s ? s('text', { x: cx + 10, y: cy - 7, class: 'star' }, '★'.repeat(Math.min(1, g.s)) + g.s) : null));
+        s('circle', { cx, cy, r: 16, fill: FACTIONS[f].color }), s('text', { x: cx, y: cy + 6 }, g.n + g.s), g.s ? s('text', { x: cx + 12, y: cy - 9, class: 'star' }, '★'.repeat(Math.min(1, g.s)) + g.s) : null));
     });
   }
   return svg;

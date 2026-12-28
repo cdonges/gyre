@@ -29,6 +29,10 @@ test('a card named after its type is shown once, and plural names take a plural 
 test('mistakes fall back to built-in names with a warning', () => {
   const { names, warnings } = readNames({ title: '', leaders: { LEADER_10: 7, Nib: 'x' }, places: 'oops' }); assert.equal(names.title, 'Gyre'); assert.equal(names.leaders.LEADER_10, 'Nib'); assert.equal(warnings.length, 4);
 });
+test('colours must be six-digit hex', () => {
+  const { names, warnings } = readNames({ colours: { COLOUR_1: 'sand', COLOUR_2: '#ABCDEF' }, factions: { FACTION_1: { colour: '#12' } } });
+  assert.equal(names.colours.COLOUR_1, '#2b7583'); assert.equal(names.colours.COLOUR_2, '#ABCDEF'); assert.equal(names.factions.FACTION_1.colour, '#4fb389'); assert.equal(warnings.length, 2);
+});
 test('with everything renamed, no built-in name survives in any game log', () => {
   const n = defaults(), olds = []; let i = 0; const w = () => 'Zq' + String.fromCharCode(97 + (i / 26 | 0), 97 + i++ % 26);
   for (const k in n.factions) { olds.push(n.factions[k].name.replace(/^The /, ''), n.factions[k].short); Object.assign(n.factions[k], { name: w(), short: w(), tagline: w() }); }
