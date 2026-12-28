@@ -1,0 +1,265 @@
+{
+  "title": "Gyre",
+  "introduction": "Six factions, five havens, one squall that never stops turning. Bid, bluff, ship and betray your way to control of the only sea that glows.",
+  "factions": {
+    "FACTION_1": {
+      "name": "The Orrery",
+      "short": "Orrery",
+      "plural": false,
+      "tagline": "Tide-astronomers who read what has not happened yet."
+    },
+    "FACTION_2": {
+      "name": "The Black Ledger",
+      "short": "Ledger",
+      "plural": false,
+      "tagline": "Blackmailers. Everybody owes them something."
+    },
+    "FACTION_3": {
+      "name": "The Sovereign Mint",
+      "short": "Mint",
+      "plural": false,
+      "tagline": "Bankers to every port. They own the auction house, too.",
+      "starredCrews": "Gilded Guard"
+    },
+    "FACTION_4": {
+      "name": "The Ferrymen’s Union",
+      "short": "Ferrymen",
+      "plural": false,
+      "tagline": "Nothing crosses the water without their stamp."
+    },
+    "FACTION_5": {
+      "name": "The Kelp Wardens",
+      "short": "Wardens",
+      "plural": true,
+      "tagline": "Reef farmers who were here first and would like you to leave.",
+      "starredCrews": "Riptide Divers"
+    },
+    "FACTION_6": {
+      "name": "The Masque",
+      "short": "Masque",
+      "plural": false,
+      "tagline": "A touring theatre company. The play is always about you."
+    }
+  },
+  "leaders": {
+    "LEADER_1": "Ione Marrable",
+    "LEADER_2": "Cassian Threlkeld",
+    "LEADER_3": "Odile Farrow",
+    "LEADER_4": "Tam Quillon",
+    "LEADER_5": "Wren Ashdown",
+    "LEADER_6": "Sabine Croke",
+    "LEADER_7": "Mortimer Vail",
+    "LEADER_8": "Hester Pyke",
+    "LEADER_9": "Lucan Drabble",
+    "LEADER_10": "Nib",
+    "LEADER_11": "Augusta Bellwether",
+    "LEADER_12": "Colonel Rusk",
+    "LEADER_13": "Philippa Stane",
+    "LEADER_14": "Dorian Weir",
+    "LEADER_15": "Otto Lamb",
+    "LEADER_16": "Big Anselm Roe",
+    "LEADER_17": "Juno Slack",
+    "LEADER_18": "Pilot Marchetti",
+    "LEADER_19": "Edda Finch",
+    "LEADER_20": "The Apprentice",
+    "LEADER_21": "Bram Holloway",
+    "LEADER_22": "Senna Oake",
+    "LEADER_23": "Marl",
+    "LEADER_24": "Granny Tansy",
+    "LEADER_25": "Little Fitch",
+    "LEADER_26": "Leocadia Finn",
+    "LEADER_27": "Barnaby Thrupp",
+    "LEADER_28": "Isolde Garrick",
+    "LEADER_29": "Mr. Pantaloon",
+    "LEADER_30": "The Prompter"
+  },
+  "places": {
+    "PLACE_1": "The Stillwater",
+    "PLACE_2": "Glass Reach",
+    "PLACE_3": "The Ribs",
+    "PLACE_4": "Widow’s Lull",
+    "PLACE_5": "Pilot’s Doubt",
+    "PLACE_6": "The Narrows",
+    "PLACE_7": "Cinder Shelf",
+    "PLACE_8": "Slipwater",
+    "PLACE_9": "Bellbuoy Sound",
+    "PLACE_10": "Tanglestone",
+    "PLACE_11": "Lampfish Bank",
+    "PLACE_12": "The Lagoon",
+    "PLACE_13": "Lanternmouth",
+    "PLACE_14": "Inkwharf",
+    "PLACE_15": "Copper Shallows",
+    "PLACE_16": "The Meander",
+    "PLACE_17": "Foglight Deep",
+    "PLACE_18": "Rootholm",
+    "PLACE_19": "The Long Drift",
+    "PLACE_20": "Gannet Teeth",
+    "PLACE_21": "The Breakwater",
+    "PLACE_22": "Ferry Rock",
+    "PLACE_23": "Tollman’s Gap",
+    "PLACE_24": "Saltback",
+    "PLACE_25": "Outer Hush",
+    "PLACE_26": "Drowned Orchard",
+    "PLACE_27": "Farholm",
+    "PLACE_28": "Seawall Race",
+    "PLACE_29": "Hangman’s Swell",
+    "PLACE_30": "Cartographer’s Error",
+    "PLACE_31": "The Long Goodbye",
+    "PLACE_32": "Edge of Charts"
+  },
+  "cardTypes": {
+    "CARD_TYPE_1": {
+      "singular": "Blade",
+      "plural": "Blades"
+    },
+    "CARD_TYPE_2": {
+      "singular": "Venom",
+      "plural": "Venoms"
+    },
+    "CARD_TYPE_3": {
+      "singular": "Sunlance",
+      "plural": "Sunlances"
+    },
+    "CARD_TYPE_4": {
+      "singular": "Mail",
+      "plural": "Mails"
+    },
+    "CARD_TYPE_5": {
+      "singular": "Antidote",
+      "plural": "Antidotes"
+    },
+    "CARD_TYPE_6": {
+      "singular": "Understudy",
+      "plural": "Understudys"
+    },
+    "CARD_TYPE_7": {
+      "singular": "Curio",
+      "plural": "Curios"
+    },
+    "CARD_TYPE_8": {
+      "singular": "Hard Question",
+      "plural": "Hard Questions"
+    },
+    "CARD_TYPE_9": {
+      "singular": "Barometer",
+      "plural": "Barometers"
+    },
+    "CARD_TYPE_10": {
+      "singular": "Fair Wind",
+      "plural": "Fair Winds"
+    },
+    "CARD_TYPE_11": {
+      "singular": "Second Breath",
+      "plural": "Second Breaths"
+    },
+    "CARD_TYPE_12": {
+      "singular": "Breaching Charge",
+      "plural": "Breaching Charges"
+    },
+    "CARD_TYPE_13": {
+      "singular": "Veto",
+      "plural": "Vetoes"
+    }
+  },
+  "cards": {
+    "CARD_1": "Boathook",
+    "CARD_2": "Gutting Knife",
+    "CARD_3": "Speargun",
+    "CARD_4": "Belaying Pin",
+    "CARD_5": "Cork Jerkin",
+    "CARD_6": "Chain Oilskin",
+    "CARD_7": "Whalebone Corset",
+    "CARD_8": "Diving Plate",
+    "CARD_9": "Lionfish Spine",
+    "CARD_10": "Bad Oysters",
+    "CARD_11": "Inkcap Tea",
+    "CARD_12": "Blue-Ring Kiss",
+    "CARD_13": "Charcoal Biscuit",
+    "CARD_14": "Brine Purge",
+    "CARD_15": "Leech Jar",
+    "CARD_16": "Taster’s Spoon",
+    "CARD_17": "Willing Cousin",
+    "CARD_18": "Man in a Borrowed Hat",
+    "CARD_19": "Ship in a Bottle",
+    "CARD_20": "Wet Matches",
+    "CARD_21": "Commemorative Plate",
+    "CARD_22": "Left Boot",
+    "CARD_23": "Sea Shanty, Unfinished",
+    "CARD_24": "Harder Question",
+    "CARD_25": "Veto in Triplicate"
+  },
+  "terms": {
+    "TERM_1": {
+      "singular": "lumen",
+      "plural": "lumen"
+    },
+    "TERM_2": {
+      "singular": "haven",
+      "plural": "havens"
+    },
+    "TERM_3": {
+      "singular": "crew",
+      "plural": "crews"
+    },
+    "TERM_4": {
+      "singular": "reef",
+      "plural": "reefs"
+    },
+    "TERM_5": {
+      "singular": "squall",
+      "plural": "squalls"
+    },
+    "TERM_6": {
+      "singular": "bloom",
+      "plural": "blooms"
+    },
+    "TERM_7": {
+      "singular": "undertow",
+      "plural": "undertows"
+    },
+    "TERM_8": {
+      "singular": "parley",
+      "plural": "parleys"
+    },
+    "TERM_9": {
+      "singular": "alms",
+      "plural": "alms"
+    },
+    "TERM_10": {
+      "singular": "harvest",
+      "plural": "harvests"
+    },
+    "TERM_11": {
+      "singular": "turncoat",
+      "plural": "turncoats"
+    },
+    "TERM_12": {
+      "singular": "hostage",
+      "plural": "hostages"
+    },
+    "TERM_13": {
+      "singular": "hydrofoil",
+      "plural": "hydrofoils"
+    },
+    "TERM_14": {
+      "singular": "intrigue",
+      "plural": "intrigue"
+    },
+    "TERM_15": {
+      "singular": "cue",
+      "plural": "cues"
+    },
+    "TERM_16": {
+      "singular": "envelope",
+      "plural": "envelopes"
+    },
+    "TERM_17": {
+      "singular": "conjunction",
+      "plural": "conjunctions"
+    },
+    "TERM_18": {
+      "singular": "incognito",
+      "plural": "incognito"
+    }
+  }
+}

@@ -1,0 +1,265 @@
+{
+  "title": "Dune",
+  "introduction": "The battle for the control of Arrakis.",
+  "factions": {
+    "FACTION_1": {
+      "name": "Atreides",
+      "short": "Atreides",
+      "plural": true,
+      "tagline": "The noble House of Atreides."
+    },
+    "FACTION_2": {
+      "name": "Harkonnen",
+      "short": "Harkonnen",
+      "plural": false,
+      "tagline": "The House Harkonnen, masters of treachery."
+    },
+    "FACTION_3": {
+      "name": "Emperor",
+      "short": "Emperor",
+      "plural": false,
+      "tagline": "The Emperor, with access to great wealth.",
+      "starredCrews": "Sardaukar"
+    },
+    "FACTION_4": {
+      "name": "Guild",
+      "short": "Guild",
+      "plural": false,
+      "tagline": "The Guild controls shipment across Dune."
+    },
+    "FACTION_5": {
+      "name": "Fremen",
+      "short": "Fremen",
+      "plural": true,
+      "tagline": "The native people of Dune.",
+      "starredCrews": "Fedaykin"
+    },
+    "FACTION_6": {
+      "name": "Bene Gesserit",
+      "short": "Bene Gesserit",
+      "plural": true,
+      "tagline": "The ancient Bene Gesserit sisterhood."
+    }
+  },
+  "leaders": {
+    "LEADER_1": "Thurfir Hawat",
+    "LEADER_2": "Lady Jessica",
+    "LEADER_3": "Gurney Halleck",
+    "LEADER_4": "Duncan Idaho",
+    "LEADER_5": "Dr. Yueh",
+    "LEADER_6": "Feyd-Rautha",
+    "LEADER_7": "Beast Rabban",
+    "LEADER_8": "Piter DeVries",
+    "LEADER_9": "Cpt. Nefud",
+    "LEADER_10": "Umman Kudu",
+    "LEADER_11": "Count Fenring",
+    "LEADER_12": "Cpt. Aramsham",
+    "LEADER_13": "Caid",
+    "LEADER_14": "Burseg",
+    "LEADER_15": "Bashar",
+    "LEADER_16": "Staban Tuek",
+    "LEADER_17": "Esmar Tuek",
+    "LEADER_18": "Master Bewt",
+    "LEADER_19": "Soo Soo Sook",
+    "LEADER_20": "Guild Rep",
+    "LEADER_21": "Stilgar",
+    "LEADER_22": "Chani",
+    "LEADER_23": "Ortheym",
+    "LEADER_24": "Shadout Mapes",
+    "LEADER_25": "Jamis",
+    "LEADER_26": "Princess Irulan",
+    "LEADER_27": "Mother Ramallo",
+    "LEADER_28": "Alia",
+    "LEADER_29": "Lady Fenring",
+    "LEADER_30": "Wanna Marcus"
+  },
+  "places": {
+    "PLACE_1": "Polar Sink",
+    "PLACE_2": "Wind Pass",
+    "PLACE_3": "False Wall West",
+    "PLACE_4": "Cielago North",
+    "PLACE_5": "Harg Pass",
+    "PLACE_6": "Cielago West",
+    "PLACE_7": "False Wall East",
+    "PLACE_8": "Cielago East",
+    "PLACE_9": "Wind Pass North",
+    "PLACE_10": "False Wall South",
+    "PLACE_11": "Red Chasm",
+    "PLACE_12": "Imperial Basin",
+    "PLACE_13": "Arrakeen",
+    "PLACE_14": "Carthag",
+    "PLACE_15": "Rock Outcroppings",
+    "PLACE_16": "Habbanya Ridge Flat",
+    "PLACE_17": "The Minor Erg",
+    "PLACE_18": "Sietch Tabr",
+    "PLACE_19": "The Great Flat",
+    "PLACE_20": "Pasty Mesa",
+    "PLACE_21": "Shield Wall",
+    "PLACE_22": "Tuek’s Sietch",
+    "PLACE_23": "Habbanya Erg",
+    "PLACE_24": "The Mountains",
+    "PLACE_25": "South Mesa",
+    "PLACE_26": "Cielago South",
+    "PLACE_27": "Habbanya Sietch",
+    "PLACE_28": "Hole in the Rock",
+    "PLACE_29": "Meridian",
+    "PLACE_30": "Broken Land",
+    "PLACE_31": "The Bight",
+    "PLACE_32": "Basin"
+  },
+  "cardTypes": {
+    "CARD_TYPE_1": {
+      "singular": "Projectile",
+      "plural": "Projectiles"
+    },
+    "CARD_TYPE_2": {
+      "singular": "Poison",
+      "plural": "Poisons"
+    },
+    "CARD_TYPE_3": {
+      "singular": "Lasegun",
+      "plural": "Laseguns"
+    },
+    "CARD_TYPE_4": {
+      "singular": "Shield",
+      "plural": "Shields"
+    },
+    "CARD_TYPE_5": {
+      "singular": "Snooper",
+      "plural": "Snoopers"
+    },
+    "CARD_TYPE_6": {
+      "singular": "Cheap Hero",
+      "plural": "Cheap Heroes"
+    },
+    "CARD_TYPE_7": {
+      "singular": "Worthless Card",
+      "plural": "Worthless Cards"
+    },
+    "CARD_TYPE_8": {
+      "singular": "Truth Trance",
+      "plural": "Truth Trances"
+    },
+    "CARD_TYPE_9": {
+      "singular": "Weather Control",
+      "plural": "Weather Controls"
+    },
+    "CARD_TYPE_10": {
+      "singular": "Hajr",
+      "plural": "Hajrs"
+    },
+    "CARD_TYPE_11": {
+      "singular": "Ghola",
+      "plural": "Gholas"
+    },
+    "CARD_TYPE_12": {
+      "singular": "Family Atomics",
+      "plural": "Family Atomics"
+    },
+    "CARD_TYPE_13": {
+      "singular": "Karama",
+      "plural": "Karama Cards"
+    }
+  },
+  "cards": {
+    "CARD_1": "Crysknife",
+    "CARD_2": "Maula Pistol",
+    "CARD_3": "Slip Tip",
+    "CARD_4": "Stunner",
+    "CARD_5": "Shield",
+    "CARD_6": "Shield",
+    "CARD_7": "Shield",
+    "CARD_8": "Shield",
+    "CARD_9": "Chaumas",
+    "CARD_10": "Chaumurky",
+    "CARD_11": "Ellaca Drug",
+    "CARD_12": "Gom Jabbar",
+    "CARD_13": "Snooper",
+    "CARD_14": "Snooper",
+    "CARD_15": "Snooper",
+    "CARD_16": "Snooper",
+    "CARD_17": "Cheap Hero",
+    "CARD_18": "Cheap Hero",
+    "CARD_19": "Kulon",
+    "CARD_20": "Trip to Gamont",
+    "CARD_21": "La La La",
+    "CARD_22": "Baliset",
+    "CARD_23": "Jubba Cloak",
+    "CARD_24": "Truth Trance",
+    "CARD_25": "Karama"
+  },
+  "terms": {
+    "TERM_1": {
+      "singular": "spice",
+      "plural": "spice"
+    },
+    "TERM_2": {
+      "singular": "stronghold",
+      "plural": "strongholds"
+    },
+    "TERM_3": {
+      "singular": "token",
+      "plural": "tokens"
+    },
+    "TERM_4": {
+      "singular": "rock",
+      "plural": "rocks"
+    },
+    "TERM_5": {
+      "singular": "storm",
+      "plural": "storms"
+    },
+    "TERM_6": {
+      "singular": "spice blow",
+      "plural": "spice blows"
+    },
+    "TERM_7": {
+      "singular": "worm",
+      "plural": "worms"
+    },
+    "TERM_8": {
+      "singular": "nexus",
+      "plural": "nexuses"
+    },
+    "TERM_9": {
+      "singular": "CHOAM charity",
+      "plural": "CHOAM charity"
+    },
+    "TERM_10": {
+      "singular": "harvest",
+      "plural": "harvests"
+    },
+    "TERM_11": {
+      "singular": "traitor",
+      "plural": "traitors"
+    },
+    "TERM_12": {
+      "singular": "captive",
+      "plural": "captives"
+    },
+    "TERM_13": {
+      "singular": "ornithopter",
+      "plural": "ornithopters"
+    },
+    "TERM_14": {
+      "singular": "treachery",
+      "plural": "treachery"
+    },
+    "TERM_15": {
+      "singular": "voice",
+      "plural": "voices"
+    },
+    "TERM_16": {
+      "singular": "prediction",
+      "plural": "predictions"
+    },
+    "TERM_17": {
+      "singular": "Kwisatz Haderach",
+      "plural": "Kwisatz Haderach"
+    },
+    "TERM_18": {
+      "singular": "coexisting",
+      "plural": "coexisting"
+    }
+  }
+}

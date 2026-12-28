@@ -1,0 +1,52 @@
+# Gyre
+
+Browser strategy game for 2–6 players, people or AI. Plain JavaScript (ES modules), Node 20+, **no dependencies and no build step**. Keep it that way unless asked.
+
+## Commands
+
+    npm start                                    # http://localhost:8137
+    npm test                                     # all tests
+    node --test test/battle.test.js              # one file
+    node --test --test-name-pattern="Cue" test/*.test.js
+    node test/sim.js 100 5000                    # 100 AI-only games from seed 5000, with audits
+
+Environment: `PORT`, `HOST`, `GYRE_DATA` (saves folder), `GYRE_NAMES` (names file), `GYRE_SAVES=ignore` (start without loading saves), `GYRE_PACE` (ms between AI moves), `GYRE_GRACE` (ms before an offline host is replaced). When testing by hand, point `GYRE_DATA` at a temporary folder so real saves in `data/` are untouched.
+
+After changing the engine, shared rules or AI, run the tests **and** a few hundred simulated games. Run simulations in parallel with different start seeds. AI choices use `Math.random`, so a seed fixes the setup but not the whole game; to reproduce one exactly, replay its saved inputs.
+
+## Layout
+
+- `shared/data.js`: factions, leaders, cards, options and the chart (five strings of 18 letters, one per cell)
+- `shared/rules.js`: pure rule maths used by server, AI and browser
+- `shared/names.js`, `names.json`: display names, keyed by constants (`FACTION_1`, `LEADER_1`, `PLACE_1`, `CARD_TYPE_1`, `CARD_1`, `TERM_1`); `NAMES.md` says what each is
+- `server/engine.js`: the whole game as a generator
+- `server/ai.js`: computer players
+- `server/index.js`: HTTP, lobbies, server-sent events, saves
+- `public/`: client (`app.js` panels, `map.js` SVG chart, `guide.js` how to play)
+
+## How the engine works
+
+- Rounds are generators that `yield` asks: `{ faction: { kind, data(), check(answer) } }`. The game resumes once every asked faction has answered. `check` validates and returns the normalised answer, or calls `no(message)`.
+- Things players can do at any time are `op_*` methods. One that needs a reply returns a generator, which is stacked on top of the current one.
+- A new kind of ask needs three parts: the engine, a panel in `ASK` in `public/app.js`, and a case in `answers()` in `server/ai.js`.
+
+## Rules that must hold
+
+- **Deterministic engine.** A save is `{config, inputs}` replayed from the start. In `engine.js`, use `this.rand()`, never `Math.random` or the clock. Changes to rules, setup or the chart can stop old saves from loading, so say so when you make one.
+- **Views are pure.** `view()` and every `data()` must not change state.
+- **Hidden information stays on the server.** Anything secret goes in the per-faction part of `view(f)`, never the shared part. The AI gets only `view(f)`.
+- **The server decides.** Client checks are for convenience only.
+- **Built-in names everywhere in code.** Logs, saves and logic use the names in `data.js`. `tr()` swaps in `names.json` only when the browser shows text. Never base logic on log text.
+- Write log lines with singular verbs, even for the Kelp Wardens; `tr()` fixes plurals.
+- Wrap text typed by players in `raw()` so it is not renamed. Build DOM with `h()`, which escapes and translates; don't use `innerHTML`.
+- The constants in the names files are numbered by order in `data.js` and `TERMS`, so add new entries at the end of their list; inserting one renumbers the user's names. After adding or renaming one, update `NAMES.md` (a test checks it) and `names.json`, keeping any names the user has changed.
+
+## Rules and content
+
+- The mechanics follow the rulebook PDF in this folder. Where it is unclear, the choice made is under "Rulings" in `README.md`; update that list if one changes.
+- The setting, names, chart, text and art are original. Don't copy names, wording or artwork from the PDF into the project.
+- The PDF and `data/` are kept out of git and the Docker image. `.dockerignore` is an allowlist, so a new runtime file or folder must be added there and to the `Dockerfile`.
+
+## Style
+
+Compact code, comments only for the non-obvious. Player-facing text is short, plain British English ("defence", "colour").

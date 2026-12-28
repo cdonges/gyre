@@ -1,0 +1,174 @@
+// HTTP server: static files, lobbies, live updates (server-sent events) and saved games. No dependencies.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { Game, RuleError } from './engine.js';
+import { step } from './ai.js';
+import { readNames, defaults } from '../shared/names.js';
+import { FIDS, OPTIONS } from '../shared/data.js';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DATA = process.env.GYRE_DATA || path.join(ROOT, 'data');
+const PORT = +process.env.PORT || 8137, HOST = process.env.HOST || '0.0.0.0', PACE = +(process.env.GYRE_PACE ?? 650);
+// How long the host may be away before someone else takes over.
+const GRACE = +(process.env.GYRE_GRACE ?? 60000);
+const TIMERS = [5, 15, 30, 0];
+// Saved games can be left alone for one run. They are neither loaded nor changed.
+const FRESH = process.env.GYRE_SAVES === 'ignore';
+fs.mkdirSync(DATA, { recursive: true });
+const rooms = new Map();
+const no = m => { throw new RuleError(m); };
+// Names are read afresh on each request, so edits show up when a player reloads the page.
+const NAMES = process.env.GYRE_NAMES || path.join(ROOT, 'names.json');
+function namesFile() {
+  try { const { names, warnings } = readNames(JSON.parse(fs.readFileSync(NAMES, 'utf8'))); return { names, warnings }; } catch (e) { return { names: defaults(), warnings: [`could not be read, so the built-in names are used (${e.message})`] }; }
+}
+for (const w of namesFile().warnings) console.warn('names.json:', w);
+const token = () => crypto.randomBytes(18).toString('base64url');
+const newCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c; do c = Array.from({ length: 5 }, () => A[crypto.randomInt(A.length)]).join(''); while (rooms.has(c) || fs.existsSync(path.join(DATA, c + '.json'))); return c; };
+const clean = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24) || no('Enter your name.');
+
+const here = q => !q.bot && !q.left;
+
+class Room {
+  constructor(d) { Object.assign(this, { players: [], opts: {}, timer: 5, game: null, ...d }); this.streams = new Map(); this.next = this.players.length + 1; }
+  save() {
+    const d = { code: this.code, players: this.players, opts: this.opts, timer: this.timer, config: this.game?.config, inputs: this.game?.inputs };
+    const f = path.join(DATA, this.code + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify(d)); fs.renameSync(f + '.tmp', f);
+  }
+  online(p) { return (this.streams.get(p.token)?.size || 0) > 0; }
+  state(p) {
+    const people = this.players.map(q => ({ id: q.id, name: q.name, f: q.f, bot: q.bot, host: !!q.host, online: q.bot || this.online(q), me: q === p }));
+    return { code: this.code, host: !!p.host, people, opts: this.opts, timer: this.timer, deadline: this.deadline ? this.deadline - Date.now() : null, game: this.game ? this.game.view(p.f) : null };
+  }
+  push() { for (const p of this.players) for (const res of this.streams.get(p.token) || []) res.write(`data: ${JSON.stringify(this.state(p))}\n\n`); }
+  changed() { if (!rooms.has(this.code)) return; this.clock(); this.save(); this.push(); this.wake(); }
+  // The rulebook gives each bidder five seconds before they are taken to have passed.
+  // Chat and other actions do not extend that; a question that interrupts the bid pauses it.
+  clock() {
+    clearTimeout(this.bidTimer); this.deadline = null;
+    const g = this.game; if (!g || !this.timer || g.S.over) return;
+    const f = g.waiting()[0], p = g.top?.pending, now = Date.now(); let b = this.bid;
+    if (!f || p.asks[f].kind !== 'bid') { if (b?.due) { b.left = Math.max(0, b.due - now); b.due = null; } return; }
+    if (b?.id !== p.id) b = this.bid = { id: p.id, left: this.timer * 1000, due: null };
+    b.due ??= now + b.left;
+    if (g.S.bots.includes(f)) return;
+    this.deadline = b.due;
+    this.bidTimer = setTimeout(() => {
+      if (g.top?.pending?.id !== b.id) return;
+      try { g.submit(f, { bid: null }); this.changed(); } catch (e) { console.error(`[${this.code}]`, e); }
+    }, Math.max(0, b.due - now));
+  }
+  // Close a player's connections and make their token useless.
+  drop(p) { const open = this.streams.get(p.token) || []; this.streams.delete(p.token); p.token = token(); for (const res of open) res.end(); }
+  leave(p) {
+    const g = this.game; this.drop(p);
+    if (g && p.f) { p.left = true; if (!g.S.over && !g.S.bots.includes(p.f)) g.op(p.f, { op: 'bot', on: true }); } else this.players = this.players.filter(q => q !== p);
+    if (p.host) { p.host = false; this.passHost(); }
+    // Nobody can get back into a lobby without people.
+    if (!g && !this.players.some(here)) { clearTimeout(this.hostTimer); rooms.delete(this.code); fs.rmSync(path.join(DATA, this.code + '.json'), { force: true }); }
+  }
+  // Prefer someone connected, then someone with a seat.
+  passHost(connected) {
+    const rank = q => 2 * this.online(q) + !!q.f, q = this.players.filter(q => here(q) && !q.host && (!connected || this.online(q))).sort((a, b) => rank(b) - rank(a))[0];
+    if (!q) return false;
+    for (const x of this.players) x.host = x === q; return true;
+  }
+  // Called whenever someone connects or disconnects.
+  watchHost() {
+    const h = this.players.find(q => q.host);
+    if (h && this.online(h)) { clearTimeout(this.hostTimer); this.hostTimer = null; return; }
+    if (!h) { if (this.passHost(true)) this.changed(); return; }
+    this.hostTimer ??= setTimeout(() => { this.hostTimer = null; if (!this.online(h) && this.passHost(true)) this.changed(); }, GRACE);
+  }
+  wake() {
+    if (this.botTimer || !this.game || this.game.S.over || !this.players.some(here)) return;
+    this.botTimer = setTimeout(() => {
+      this.botTimer = null; let did = false;
+      try { for (const f of this.game.S.order) if (this.game.S.bots.includes(f) && !this.game.S.over && step(this.game, f)) did = true; } catch (e) { console.error(`[${this.code}]`, e); }
+      if (did) this.changed();
+    }, PACE);
+  }
+  act(p, m) {
+    const host = () => p.host || no('Only the host can do that.');
+    if (m.type === 'leave') return this.leave(p);
+    if (this.game) {
+      const g = this.game;
+      if (m.type === 'answer') { if (!p.f) no('You are watching this game.'); if (m.id !== g.top?.pending?.id) no('That decision has already moved on.'); g.submit(p.f, m.answer); } else if (m.type === 'op') { if (!p.f) no('You are watching this game.'); if (m.op?.op === 'bot') no('You cannot do that.'); g.op(p.f, m.op); } else if (m.type === 'computer') {
+        const q = this.players.find(x => x.id === m.id && x.f && !x.bot) || no('No such player.');
+        if (q.left) no('That player has left the table.');
+        if (q !== p) { host(); if (m.on && this.online(q)) no('That player is still connected.'); }
+        g.op(q.f, { op: 'bot', on: !!m.on });
+      } else no('Unknown action.');
+      return;
+    }
+    switch (m.type) {
+      case 'faction': { const q = m.id ? (host(), this.players.find(x => x.id === m.id && x.bot)) : p; if (!q) no('No such player.'); if (m.f && (!FIDS.includes(m.f) || this.players.some(x => x !== q && x.f === m.f))) no('That faction is taken.'); q.f = m.f || null; break; }
+      case 'bot': host(); if (this.players.length >= 6) no('The table is full.'); do this.players.push({ id: this.next++, name: ['Tidewright', 'Gull', 'Barnacle', 'Old Salt', 'Petrel', 'Kelpie'].find(n => !this.players.some(q => q.name === n)), f: null, bot: true, token: token() }); while (m.fill && this.players.length < 6); break;
+      case 'remove': { host(); const q = this.players.find(x => x.id === m.id && !x.host) || no('No such player.'); this.players = this.players.filter(x => x !== q); this.drop(q); break; }
+      case 'opts': host(); this.opts = Object.fromEntries(Object.keys(OPTIONS).map(k => [k, !!m.opts?.[k]])); if (TIMERS.includes(m.timer)) this.timer = m.timer; break;
+      case 'start': {
+        host(); if (this.players.length < 2) no('Add at least one opponent.');
+        const free = FIDS.filter(f => !this.players.some(q => q.f === f));
+        for (const q of this.players) if (!q.f) q.f = free.splice(crypto.randomInt(free.length), 1)[0];
+        this.game = new Game({ factions: this.players.map(q => q.f), opts: this.opts, seed: crypto.randomInt(2 ** 31), bots: this.players.filter(q => q.bot).map(q => q.f) }); break;
+      }
+      default: no('Unknown action.');
+    }
+  }
+}
+if (!FRESH) for (const f of fs.readdirSync(DATA).filter(x => x.endsWith('.json'))) try {
+  const { config, inputs, ...d } = JSON.parse(fs.readFileSync(path.join(DATA, f)));
+  const r = new Room({ ...d, game: config ? Game.replay(config, inputs) : null }); r.next = Math.max(0, ...r.players.map(p => p.id)) + 1; rooms.set(r.code, r); r.clock(); r.wake();
+} catch (e) { console.error('Could not restore', f, e.message); }
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const body = req => new Promise((ok, bad) => { let s = ''; req.on('data', c => { s += c; if (s.length > 20000) { bad(new RuleError('That is too much data.')); req.destroy(); } }); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch { bad(new RuleError('Bad request.')); } }); });
+const find = (code, tok) => { const r = rooms.get(String(code || '').toUpperCase()) || no('That table is not open on the server at the moment.'); const p = r.players.find(x => !x.bot && x.token === tok) || no('You are not in that game.'); return [r, p]; };
+
+export const server = http.createServer(async (req, res) => {
+  const json = (c, d) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(d)); };
+  let url; try { url = new URL(req.url, 'http://x'); } catch { return json(400, { error: 'Bad request.' }); }
+  try {
+    if (url.pathname === '/api/events') {
+      const [r, p] = find(url.searchParams.get('code'), url.searchParams.get('token'));
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      const tok = p.token; if (!r.streams.has(tok)) r.streams.set(tok, new Set());
+      r.streams.get(tok).add(res); r.watchHost(); r.push();
+      const beat = setInterval(() => res.write(': \n\n'), 20000);
+      req.on('close', () => { clearInterval(beat); r.streams.get(tok)?.delete(res); r.watchHost(); r.push(); });
+      return;
+    }
+    if (req.method === 'POST') {
+      const m = await body(req);
+      if (url.pathname === '/api/create') { const r = new Room({ code: newCode() }); const p = { id: r.next++, name: clean(m.name), f: null, bot: false, host: true, token: token() }; r.players.push(p); rooms.set(r.code, r); r.save(); return json(200, { code: r.code, token: p.token }); }
+      if (url.pathname === '/api/join') {
+        const r = rooms.get(String(m.code || '').trim().toUpperCase()) || no('There is no game with that code.');
+        if (!r.game && r.players.length >= 6) no('That table is full.');
+        const p = { id: r.next++, name: clean(m.name), f: null, bot: false, token: token() }; r.players.push(p); r.save(); r.push(); return json(200, { code: r.code, token: p.token });
+      }
+      if (url.pathname === '/api/seat') { find(m.code, m.token); return json(200, { ok: true }); }
+      if (url.pathname === '/api/act') { const [r, p] = find(m.code, m.token); r.act(p, m); r.changed(); return json(200, { ok: true }); }
+      return json(404, { error: 'Not found' });
+    }
+    if (url.pathname === '/names.json') return json(200, namesFile().names);
+    const name = url.pathname === '/' ? '/public/index.html' : url.pathname.startsWith('/shared/') ? url.pathname : '/public' + url.pathname;
+    const file = path.normalize(path.join(ROOT, name));
+    if (![path.join(ROOT, 'public') + path.sep, path.join(ROOT, 'shared') + path.sep].some(d => file.startsWith(d)) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'content-type': (TYPES[path.extname(file)] || 'application/octet-stream') + '; charset=utf-8', 'cache-control': 'no-cache' }); fs.createReadStream(file).pipe(res);
+  } catch (e) {
+    if (e instanceof RuleError) return json(400, { error: e.message });
+    console.error(e); if (!res.headersSent) json(500, { error: 'Something went wrong on the server.' });
+  }
+});
+server.on('error', e => {
+  if (e.code === 'EADDRINUSE') console.error(`Port ${PORT} is already in use, by another program or another copy of Gyre. Stop that, or choose another port, for example: PORT=${PORT + 1} npm start`);
+  else if (e.code === 'EACCES') console.error(`Not allowed to use port ${PORT}. Choose one above 1023, for example: PORT=8137 npm start`);
+  else console.error(e);
+  process.exit(1);
+});
+server.listen(PORT, HOST, () => { if (FRESH) console.log('Starting without the saved games. They are kept for next time.'); console.log(`Gyre is running at http://localhost:${server.address().port}`); });
+// Every action is already saved, so stop at once when asked (containers send SIGTERM).
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => process.exit(0));

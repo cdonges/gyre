@@ -1,0 +1,12 @@
+{
+  "name": "gyre",
+  "version": "1.0.0",
+  "description": "Gyre - a multiplayer strategy game of storm, treachery and trade for 2-6 players, with AI opponents",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  }
+}

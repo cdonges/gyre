@@ -1,0 +1,80 @@
+{
+  "version": "0.2.0",
+  "inputs": [
+    {
+      "id": "names",
+      "type": "pickString",
+      "description": "Which names should the game use?",
+      "options": [
+        { "label": "Gyre names (names.json)", "value": "names.json" },
+        { "label": "Dune names (names.dune.json)", "value": "names.dune.json" }
+      ],
+      "default": "names.json"
+    },
+    {
+      "id": "saves",
+      "type": "pickString",
+      "description": "Use the saved games?",
+      "options": [
+        { "label": "Continue saved games", "value": "use" },
+        { "label": "Start without them (they are kept)", "value": "ignore" }
+      ],
+      "default": "use"
+    }
+  ],
+  "configurations": [
+    {
+      "name": "Run Gyre",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/server/index.js",
+      "cwd": "${workspaceFolder}",
+      "env": { "PORT": "8137", "HOST": "127.0.0.1", "GYRE_NAMES": "${input:names}", "GYRE_SAVES": "${input:saves}" },
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"],
+      "serverReadyAction": {
+        "pattern": "running at (http://localhost:[0-9]+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Run Gyre (open to network)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/server/index.js",
+      "cwd": "${workspaceFolder}",
+      "env": { "PORT": "8137", "HOST": "0.0.0.0", "GYRE_NAMES": "${input:names}", "GYRE_SAVES": "${input:saves}" },
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Run tests",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--test"],
+      "args": [
+        "test/battle.test.js",
+        "test/turn.test.js",
+        "test/replay.test.js",
+        "test/names.test.js",
+        "test/fixes.test.js",
+        "test/server.test.js"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Simulate 100 AI games",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/test/sim.js",
+      "args": ["100"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ]
+}

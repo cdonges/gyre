@@ -1,0 +1,8 @@
+# Ignore everything, then allow only what the game needs.
+# This keeps the rulebook PDF, saved games and tests out of the image.
+*
+!package.json
+!names.json
+!shared
+!server
+!public
