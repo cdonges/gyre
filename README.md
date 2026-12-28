@@ -25,6 +25,12 @@ If the host leaves, or is offline for a minute, another player becomes host. Lea
 
 The `gyre-data` volume keeps saved games. To use your own names, add `-v "$PWD/names.json:/app/names.json:ro"`.
 
+Or use the sample [docker-compose.yml](docker-compose.yml), which runs the published image:
+
+    docker compose up -d                          # start
+    docker compose pull && docker compose up -d   # update
+    docker compose down                           # stop, keeping saved games
+
 `.github/workflows/docker.yml` runs the tests, checks that the image starts, and publishes it to `ghcr.io/<owner>/<repo>` for Intel and ARM. Pushing to `main` or `master` updates the image, a tag such as `v1.0.0` publishes that version, and pull requests are built but not published. New packages are private until you change their visibility on GitHub.
 
 ## Change the names
