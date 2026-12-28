@@ -11,7 +11,11 @@ import { FIDS, OPTIONS } from '../shared/data.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = process.env.GYRE_DATA || path.join(ROOT, 'data');
-const PORT = +process.env.PORT || 8137, HOST = process.env.HOST || '0.0.0.0', PACE = +(process.env.GYRE_PACE ?? 650);
+const PORT = +process.env.PORT || 8137, HOST = process.env.HOST || '0.0.0.0';
+// Milliseconds a computer player takes over a decision. Anything unusable means the default.
+const pace = parseFloat(process.env.GYRE_PACE), PACE = pace >= 0 ? pace : 2500;
+// They take a third of the time over bids, which come in long runs, and over the choices view() keeps secret, so a pause gives less away.
+const QUICK = new Set(['bid', 'veto', 'barometer', 'charge', 'treachery', 'embargo']);
 // How long the host may be away before someone else takes over.
 const GRACE = +(process.env.GYRE_GRACE ?? 60000);
 // Seconds a person may take over a decision before the computer plays for them. 0 switches this off.
@@ -108,12 +112,16 @@ class Room {
     this.hostTimer ??= setTimeout(() => { this.hostTimer = null; if (!this.online(h) && this.passHost(true)) this.changed(); }, GRACE);
   }
   wake() {
-    if (this.botTimer || !this.game || this.game.S.over || !this.occupied()) return;
+    const g = this.game; if (!g || g.S.over || !this.occupied()) return;
+    // Each new decision gets its full pause; other changes, such as chat, leave the clock running.
+    const p = g.top?.pending; if (this.botTimer && this.botFor === p?.id) return;
+    clearTimeout(this.botTimer); this.botFor = p?.id;
+    const quick = g.waiting().some(f => g.S.bots.includes(f) && QUICK.has(p.asks[f].kind));
     this.botTimer = setTimeout(() => {
       this.botTimer = null; let did = false;
-      try { for (const f of this.game.S.order) if (this.game.S.bots.includes(f) && !this.game.S.over && step(this.game, f)) did = true; } catch (e) { console.error(`[${this.code}]`, e); }
+      try { for (const f of g.S.order) { if (g.S.over || g.top?.pending?.id !== p?.id) break; if (g.S.bots.includes(f) && step(g, f)) did = true; } } catch (e) { console.error(`[${this.code}]`, e); }
       if (did) this.changed();
-    }, PACE);
+    }, quick ? PACE / 3 : PACE);
   }
   act(p, m) {
     const host = () => p.host || no('Only the host can do that.');

@@ -18,6 +18,8 @@ Games are saved in `data/` after every action and resume when the server restart
 
 If the host leaves, or is offline for a minute, another player becomes host. Leaving a game in progress hands your seat to the computer. If someone takes longer than 60 seconds over a decision, the computer plays for them until they press "I’m back". Set `GYRE_AWAY` to another number of seconds, or to `0` to switch this off. The clock stops while nobody is connected.
 
+Computer players take 2.5 seconds over each decision, and a third of that over bids and secret choices. Set `GYRE_PACE` to another number of milliseconds to change this, such as `GYRE_PACE=4000 npm start`.
+
 In the game, messages can go to everyone, your allies or one faction.
 
 ## Run it with Docker
