@@ -20,7 +20,7 @@ test('first turn: Undertows are set aside and reshuffled, with no parley', () =>
 test('Undertow: parley first, then the last bloom territory is devoured; Wardens ride, their allies are spared', () => {
   const g = bench(['ledger', 'mint', 'warden']); g.S.last = ['s', null]; g.S.pools.s = 9; for (const f of g.S.order) g.put2(f, 's:4', 4);
   g.S.bloomDiscard = []; g.S.bloomDeck = ['m', 'U1']; g.S.storm = 9; g.go(g.bloomRound());
-  assert.equal(g.S.tanks.ledger.n, 0); g.op('mint', { op: 'propose', members: ['warden'] }); g.op('warden', { op: 'accept', id: 1 });
+  assert.deepEqual(g.view('mint').tows, ['s'], 'marked on the chart at once'); assert.equal(g.S.tanks.ledger.n, 0); g.op('mint', { op: 'propose', members: ['warden'] }); g.op('warden', { op: 'accept', id: 1 });
   for (const f of g.S.order) g.submit(f, {});
   assert.equal(g.S.tanks.ledger.n, 4); assert.equal(g.S.tanks.mint.n, 0); assert.equal(g.ask('warden').kind, 'ride'); g.submit('warden', { to: 'C:7', n: 4 });
   assert.equal(R.tokensIn(g.S, 'C', 'warden').n, 4); assert.equal(g.S.pools.s, undefined); assert.equal(g.S.pools.m, 8);

@@ -1,6 +1,6 @@
 // Draws the chart as SVG. Every shape is generated from the cell grid, so what you see is what the rules use.
 import { CELLS, RADII, TERR, TIDS, FACTIONS, STILL } from '/shared/data.js';
-import { key, unkey } from '/shared/rules.js';
+import { key, unkey, SECTORS } from '/shared/rules.js';
 const NS = 'http://www.w3.org/2000/svg', D = Math.PI / 180, C = 540;
 export const s = (tag, at = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) if (at[k] != null) k.startsWith('on') ? e.addEventListener(k.slice(2), at[k]) : e.setAttribute(k, at[k]); e.append(...kids.filter(x => x != null)); return e; };
 // A gentle warp gives the printed grid its hand-drawn coastlines while keeping all edges shared.
@@ -68,6 +68,12 @@ export function drawMap(v, ui = {}, tr = x => x) {
     const [x, y] = label[t], words = tr(TERR[t].name).replace(/^The /, '').split(' '), txt = s('text', { x, y, class: 'name ' + TERR[t].type });
     const ls = words.length > 1 && !['z'].includes(t) ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : words;
     ls.forEach((w, i) => txt.append(s('tspan', { x, dy: i ? 11 : 0 }, w))); svg.append(txt);
+  }
+  // Undertows seen this turn, marked with the first letter of their name. They keep clear of crews and lumen.
+  for (const t of v.tows) {
+    const k = key(t, TERR[t].bloom?.[0] ?? SECTORS[t][SECTORS[t].length >> 1]), [x0, y0] = center[k], held = Object.keys(v.board[k] || {}).length, pool = v.pools[t];
+    const x = x0 - (held && pool ? 32 : 0), y = y0 + (held ? 35 : pool ? -5 : 6);
+    svg.append(s('g', { class: 'tow' }, s('circle', { cx: x, cy: y, r: 14 }), s('text', { x, y: y + 6 }, tr('Undertow')[0].toUpperCase())));
   }
   for (const k in v.board) {
     const fs = Object.keys(v.board[k]), [x, y] = center[k];

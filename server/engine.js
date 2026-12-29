@@ -34,7 +34,7 @@ export class Game {
       reserves: per(f => { const s = opts.adv ? FACTIONS[f].stars || 0 : 0; return { n: 20 - s, s }; }),
       tanks: per(() => ({ n: 0, s: 0 })),
       dead: [], captives: {}, used: {}, cycle: {}, turncoats: per(() => []), prophecy: null,
-      deck: [], discard: [], removed: [], bloomDeck: [], bloomDiscard: [], last: [null, null],
+      deck: [], discard: [], removed: [], bloomDeck: [], bloomDiscard: [], last: [null, null], tows: [],
       marker: null, wheelers: null, auction: null, battle: null, parley: null, turnF: null, peek: false, sight: false,
       losses: 0, conjTurn: null, conjUsed: 0, conjDead: false,
       log: [], chat: [], deals: [], notes: per(() => []), over: null, lastBattle: null, dial: null, seq: 0,
@@ -178,7 +178,7 @@ export class Game {
     yield* this.setup();
     for (S.turn = 1; S.turn <= MAX_TURNS; S.turn++) {
       this.log(`Turn ${S.turn}`, 'turn', true);
-      S.used = {}; S.hostile = S.hostile.filter(t => size(tokensIn(S, t, 'masque')));
+      S.used = {}; S.tows = []; S.hostile = S.hostile.filter(t => size(tokensIn(S, t, 'masque')));
       yield* this.stormRound();
       yield* this.bloomRound();
       yield* this.biddingRound();
@@ -325,6 +325,7 @@ export class Game {
           S.bloomDiscard.push(c); tows++;
           if (tows === 1) {
             this.log(`The Undertow rises${S.last[pile] ? ` in ${tname(S.last[pile])}` : ''}!`, 'boom');
+            if (S.last[pile]) this.surface(S.last[pile]);
             if (!S.opts.noAlliances) yield* this.parleyRound();
             if (S.last[pile]) yield* this.undertow(S.last[pile], true);
           } else if (S.opts.adv && this.in('warden')) {
@@ -344,8 +345,10 @@ export class Game {
     }
     if (aside.length) { S.bloomDeck.push(...aside); this.shuffle(S.bloomDeck); }
   }
+  // Territories an Undertow has struck this turn, for the chart.
+  surface(t) { if (!this.S.tows.includes(t)) this.S.tows.push(t); }
   *undertow(t, ride) {
-    const S = this.S;
+    const S = this.S; this.surface(t);
     if (S.pools[t]) { this.log(`${S.pools[t]} lumen is dragged under.`); delete S.pools[t]; }
     if (TERR[t].type === 'open') for (const f of S.order) {
       if (f === 'warden' || allied(S, f, 'warden')) continue;
@@ -976,7 +979,7 @@ export class Game {
     const v = {
       you: f, order: S.order, opts: S.opts, turn: S.turn, phase: S.phase, dots: S.dots, turnOrder: S.turnOrder, board: S.board, pools: S.pools,
       storm: S.storm, wallDown: S.wallDown, alliances: S.alliances, hostile: S.hostile, tanks: S.tanks, dead: S.dead, conjDead: S.conjDead,
-      reserves: S.reserves, bots: S.bots, last: S.last, bloomDiscard: S.bloomDiscard, bloomLeft: S.bloomDeck.length, discard: S.discard, deckLeft: S.deck.length,
+      reserves: S.reserves, bots: S.bots, last: S.last, tows: S.tows, bloomDiscard: S.bloomDiscard, bloomLeft: S.bloomDeck.length, discard: S.discard, deckLeft: S.deck.length,
       parley: S.parley, turnF: S.turnF, log: S.log, chat: S.chat.filter(c => !c.to || c.to.includes(f)), deals: S.deals, over: S.over, lastBattle: S.lastBattle,
       handCount: S.phase === 'bidding' ? Object.fromEntries(S.order.map(x => [x, S.hands[x].length])) : null,
       auction: S.auction && { idx: S.auction.idx, total: S.auction.total, high: S.auction.high && { f: S.auction.high.f, amt: S.auction.high.amt }, turn: S.auction.turn, card: f === 'seer' && S.sight ? S.auction.card : null },

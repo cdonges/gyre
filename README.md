@@ -4,6 +4,12 @@ A multiplayer strategy game for 2 to 6 players in the browser. Any seat can be a
 
 Six factions fight over five havens on an ocean moon, while a permanent squall sweeps the chart. The names, setting, chart, card text and artwork are original.
 
+![Your turn to ship and move, with the latest events in the corner](docs/chart.png)
+
+| Each faction's powers, shown as the game starts | The result of a battle |
+| --- | --- |
+| ![A summary of the six factions](docs/factions.png) | ![A battle won by treachery](docs/battle.png) |
+
 ## Run it
 
 Needs Node 20 or later. There is nothing to install.
