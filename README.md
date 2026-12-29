@@ -26,6 +26,8 @@ If the host leaves, or is offline for a minute, another player becomes host. Lea
 
 Computer players take 2.5 seconds over each decision, and a third of that over bids and secret choices. Set `GYRE_PACE` to another number of milliseconds to change this, such as `GYRE_PACE=4000 npm start`.
 
+The server prints a line whenever a game starts, with the table code, the number of people and computer players, and the options chosen. With Docker, see them with `docker compose logs` or `docker logs gyre`.
+
 In the game, messages can go to everyone, your allies or one faction.
 
 ## Run it with Docker

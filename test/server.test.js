@@ -38,7 +38,8 @@ test('the host can fill the empty seats with computer players', async () => {
   const [a, b, wa, wb] = await table(); assert.equal((await post('act', { ...b, type: 'bot', fill: true })).status, 400);
   await post('act', { ...a, type: 'bot' }); await until('one', () => wa.state?.people.length === 3); await post('act', { ...a, type: 'bot', fill: true }); await until('full', () => wa.state.people.length === 6);
   assert.equal(wa.state.people.filter(p => p.bot).length, 4); assert.equal(new Set(wa.state.people.map(p => p.name)).size, 6); assert.equal((await post('act', { ...a, type: 'bot', fill: true })).status, 400);
-  await post('act', { ...a, type: 'start' }); await until('start', () => wa.state.game?.order.length === 6); wa.stop(); wb.stop();
+  let out = ''; proc.stdout.on('data', x => out += x);
+  await post('act', { ...a, type: 'start' }); await until('start', () => wa.state.game?.order.length === 6); await until('log line', () => out.includes(`Game ${a.code} started: 2 people, 4 computer`)); wa.stop(); wb.stop();
 });
 test('someone removed from the lobby is disconnected and turned away', async () => {
   const [a, b, wa, wb] = await table(); await until('lobby', () => wa.state?.people.length === 2);

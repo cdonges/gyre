@@ -149,7 +149,9 @@ class Room {
         host(); if (this.players.length < 2) no('Add at least one opponent.');
         const free = FIDS.filter(f => !this.players.some(q => q.f === f));
         for (const q of this.players) if (!q.f) q.f = free.splice(crypto.randomInt(free.length), 1)[0];
-        this.game = new Game({ factions: this.players.map(q => q.f), opts: this.opts, seed: crypto.randomInt(2 ** 31), bots: this.players.filter(q => q.bot).map(q => q.f) }); break;
+        this.game = new Game({ factions: this.players.map(q => q.f), opts: this.opts, seed: crypto.randomInt(2 ** 31), bots: this.players.filter(q => q.bot).map(q => q.f) });
+        const people = this.players.filter(q => !q.bot).length, on = Object.keys(OPTIONS).filter(k => this.opts[k]);
+        console.log(`${new Date().toISOString()} Game ${this.code} started: ${people} ${people === 1 ? 'person' : 'people'}, ${this.players.length - people} computer, options: ${on.join(', ') || 'none'}`); break;
       }
       default: no('Unknown action.');
     }
