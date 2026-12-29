@@ -58,9 +58,11 @@ function guesses(v, a, n) {
   const known = v.battle?.open?.f === a.opp ? v.battle.open.plan : null, el = v.battle?.seen?.f === a.opp ? v.battle.seen : null, cue = v.battle?.voice?.f === a.opp ? v.battle.voice : null;
   const gone = new Set([...v.hand, ...v.discard]), pool = CARDS.filter(c => !gone.has(c.id)).map(c => c.kind), heads = leadersOf(v, a.opp, a.t).sort((x, y) => lv(y) - lv(x));
   const top = a.oppForce.n + a.oppForce.s * stars(v, a.opp), out = [];
+  // Cards they won with last time and kept.
+  const lb = v.lastBattle, kept = lb && lb.winner === a.opp ? [lb.plans[a.opp].weapon, lb.plans[a.opp].defense].filter(c => c != null && !gone.has(c)).map(kind) : [];
   if (known) return [{ leader: known.leader, stand: known.understudy != null, w: kind(known.weapon), d: kind(known.defense), dial: known.dial, conj: known.conj }];
   for (let i = 0; i < n; i++) {
-    const hand = Array.from({ length: a.opp === 'ledger' ? 5 : 3 }, () => pick(pool)), g = { stand: false, conj: false };
+    const hand = [...kept, ...Array.from({ length: Math.max(0, (a.opp === 'ledger' ? 5 : 3) - kept.length) }, () => pick(pool))], g = { stand: false, conj: false };
     const choose = (list, slot) => {
       if (el?.el === slot) return kind(el.value);
       let c = hand.filter(k => list.includes(k)); if (cue && !cue.play) c = c.filter(k => k !== cue.what); if (cue?.play && list.includes(cue.what) && hand.includes(cue.what)) return cue.what;
@@ -74,11 +76,14 @@ function guesses(v, a, n) {
   }
   return out;
 }
+// The rival whose win this turn would be the Masque's too, because it was foretold.
+const oracle = v => (v.prophecy?.turn === v.turn && !team(v).includes(v.prophecy.f) ? v.prophecy.f : null);
 // What winning or losing here is worth, in lumen.
 function stake(v, t, opp) {
   const need = R.havensNeeded(v), me = team(v), foe = R.teamOf(v, opp), goal = R.goals(v).includes(t);
   if (!goal) return { win: 2 + (v.pools[t] ? Math.min(8, v.pools[t]) : 0), lose: 0 };
   const mine = R.havenCount(v, me), theirs = R.havenCount(v, foe), base = TERR[t].city ? 13 : 11;
+  if (foe.includes(oracle(v))) return { win: mine >= need ? base + 60 : 0, lose: theirs >= need ? 70 : theirs === need - 1 ? 8 : 0 };
   return { win: base + (mine >= need ? 60 : mine === need - 1 ? 6 : 0), lose: theirs >= need ? -60 : theirs === need - 1 ? -6 : 0 };
 }
 function plan(v, a) {
@@ -138,7 +143,7 @@ function context(v) {
   const E = {}, trust = {}; for (const f of v.order) { E[f] = edge(v, f, null); const ls = leadersOf(v, f, null); trust[f] = ls.length ? v.turncoats.filter(l => ls.includes(l)).reduce((s, l) => s + (lv(l) >= 4 ? 0.4 : 0.15), 0) : 0; }
   const later = v.turnOrder.slice(v.turnOrder.indexOf(v.you) + 1).filter(f => !team(v).includes(f)), seen = new Set(), teams = [];
   for (const f of v.order) if (!seen.has(f)) { const m = R.teamOf(v, f); m.forEach(x => seen.add(x)); teams.push(m); }
-  return { E, trust, later, teams, mine: team(v), teamOf: Object.fromEntries(teams.flatMap((m, i) => m.map(x => [x, i]))), need: R.havensNeeded(v), goals: R.goals(v) };
+  return { oracle: oracle(v), E, trust, later, teams, mine: team(v), teamOf: Object.fromEntries(teams.flatMap((m, i) => m.map(x => [x, i]))), need: R.havensNeeded(v), goals: R.goals(v) };
 }
 const muscle = (v, f, m) => (v.opts.advanced ? m * 0.5 + Math.min(m, f === v.you ? v.lumen : 4) * 0.4 : m);
 const WHERE = Object.fromEntries(R.NODES.map(k => [k, unkey(k)])), NOBODY = {};
@@ -168,7 +173,7 @@ function judge(v, c) {
   for (const m of c.teams) {
     let d = [1]; for (const t of c.goals) { let p = 0; for (const x of m) p += hold[t][x] || 0; if (!p) continue; p = Math.min(1, p); const n = Array(d.length + 1).fill(0); d.forEach((q, i) => { n[i] += q * (1 - p); n[i + 1] += q * p; }); d = n; }
     let now = 0, near = d[c.need - 1] || 0; for (let k = c.need; k < d.length; k++) now += d[k];
-    if (m.includes(f)) sc += now * 85 + near * 7; else sc -= now * 75 + near * (m.some(x => c.later.includes(x)) ? 22 : 7);
+    if (m.includes(f)) sc += now * 85 + near * 7; else if (m.includes(c.oracle)) sc += now * 80 + near * 8; else sc -= now * 75 + near * (m.some(x => c.later.includes(x)) ? 22 : 7);
   }
   const rate = city ? 3 : 2;
   for (const k in v.board) {
@@ -236,8 +241,10 @@ export function answers(v) {
   const a = v.ask, f = v.you;
   switch (a.kind) {
     case 'prophecy': {
-      // Weighted by who tends to win, and when. The Union's win at the very end cannot be foretold.
-      const odds = { ferry: 5, ledger: 4, seer: 3, mint: 2, warden: 2 }; return [{ f: pick(a.others.flatMap(x => Array(odds[x]).fill(x))), turn: pick([3, 3, 3, 4, 4, 5, 5, 6]) }];
+      // Weighted by who tends to win, and when: games with fewer players end sooner. The Union's win at the very end cannot be foretold.
+      const odds = { ledger: 6, ferry: 4, mint: 3, seer: 2, warden: 2 }, n = a.others.length;
+      const when = n < 3 ? [1, 2, 2, 2, 3] : n < 4 ? [1, 2, 2, 3, 3, 4] : [2, 3, 3, 4, 4, 5];
+      return [{ f: pick(a.others.flatMap(x => Array(odds[x]).fill(x))), turn: pick(when) }];
     }
     case 'turncoat': return [{ leader: [...a.rivals].sort((x, y) => lv(y) - lv(x))[0] }];
     case 'place': { const at = t => a.nodes.find(k => unkey(k).t === t); return [{ groups: [{ at: at('R'), n: 5 - Math.min(2, a.stars), s: Math.min(2, a.stars) }, { at: at('b'), n: 5 - (a.stars > 2 ? 1 : 0), s: a.stars > 2 ? 1 : 0 }] }]; }
@@ -285,7 +292,7 @@ export function answers(v) {
       return ps.map(p => (a.el === 'leader' ? { value: p.leader ?? p.understudy ?? null } : a.el === 'dial' ? { value: p.dial, lumen: p.lumen } : { value: p[a.el] ?? null })).concat([{ value: null }]);
     }
     case 'plan': return plan(v, a);
-    case 'treachery': return [{ call: true }];
+    case 'treachery': return [{ call: !(oracle(v) && R.teamOf(v, a.against).includes(oracle(v)) && stake(v, v.battle.t, a.against).lose > 0) }];
     case 'spoils': { const best = a.losses.map((l, i) => ({ i, sc: size(l) + l.s * 1.5 })).sort((x, y) => x.sc - y.sc)[0]; return [{ loss: best?.i ?? 0, discard: a.cards.filter(c => kind(c) === 'curio') }]; }
     case 'capture': return [{ take: true }];
     case 'hostage': return [{ kill: lv(a.leader) <= 2 || rnd() < 0.3 }];
@@ -310,10 +317,9 @@ export function operation(v) {
     if (offer) {
       const big = offer.members.length > Math.max(2, Math.floor(v.order.length / 2));
       const strong = v.turn >= 4 && R.havenCount(v, offer.members) >= v.needed;
-      return !big && (strong || (!mine.length && offer.members.length <= 3 && (v.turn >= 4 || !v.bots.includes(offer.by)))) ? { op: 'accept', id: offer.id } : { op: 'decline', id: offer.id };
+      return !big && (strong || (!mine.length && offer.members.length <= 3)) ? { op: 'accept', id: offer.id } : { op: 'decline', id: offer.id };
     }
-    const danger = rivals(v).some(x => R.havenCount(v, R.teamOf(v, x)) >= v.needed - 1);
-    if ((v.turn >= 4 || (danger && v.turn > 2)) && !mine.length && v.order.length > 2 && !v.parley.asked.includes(f)) {
+    if (!mine.length && v.order.length > 2 && !v.parley.asked.includes(f)) {
       const free = v.order.filter(x => x !== f && !alliesOf(v, x).length).sort((x, y) => strength(y) - strength(x));
       if (free.length) return { op: 'propose', members: [free[0]] };
     }
