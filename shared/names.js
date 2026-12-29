@@ -95,7 +95,7 @@ export function translator(names) {
   // "a haven" must become "an outpost", so articles are matched along with what follows them.
   const alt = [...map.keys(), ...[...loose.keys()].flatMap(k => [k, cap(k)])].sort((a, b) => b.length - a.length).map(esc).join('|');
   const re = new RegExp(`\u0001[^\u0002]*\u0002|(?<![\\p{L}\\d])(?:([Aa]n?) )?(${alt})(?![\\p{L}\\d])`, 'gu');
-  const verbs = new RegExp(`(\u0001[^\u0002]*\u0002)|(${plural.map(esc).join('|') || '(?!)'}) (Cues|[a-z]+s)(?=[ .])`, 'gu');
+  const verbs = new RegExp(`(\u0001[^\u0002]*\u0002)|(${plural.map(esc).join('|') || '(?!)'}) (Cues|[a-z]+s)(?=[ .,])`, 'gu');
   return text => String(text).replace(verbs, (m, r, n, v) => (r ? r : `${n} ${plainVerb(v)}`)).replace(re, (m, art, w) => {
     if (m[0] === '\u0001') return m.slice(1, -1);
     const out = map.has(w) ? map.get(w)() : loose.has(w) ? loose.get(w) : cap(loose.get(w[0].toLowerCase() + w.slice(1)));

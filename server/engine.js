@@ -296,7 +296,7 @@ export class Game {
         if (R.exposed(S, t)) for (const f of S.order) {
           const g = S.board[key(t, S.storm)]?.[f]; if (!g) continue;
           const lost = this.stormLoss(f, g);
-          this.drown(f, key(t, S.storm), lost); this.log(`The squall takes ${crews(lost)} of ${fname(f)} in ${tname(t)}.`);
+          this.drown(f, key(t, S.storm), lost); this.log(`The squall takes ${crews(lost)} of ${fname(f)} in ${tname(t)}.`, 'key');
         }
       }
     }
@@ -338,7 +338,7 @@ export class Game {
         S.bloomDiscard.push(c);
         const [sec, amt] = TERR[c].bloom;
         if (sec === S.storm) this.log(`A bloom in ${tname(c)} is lost to the squall.`);
-        else { S.pools[c] = (S.pools[c] || 0) + amt; this.log(`${amt} lumen appears in ${tname(c)}.`, 'bloom'); }
+        else { S.pools[c] = (S.pools[c] || 0) + amt; this.log(`${amt} lumen appears in ${tname(c)}.`, 'bloom key'); }
         S.last[pile] = c;
         break;
       }
@@ -352,7 +352,7 @@ export class Game {
     if (S.pools[t]) { this.log(`${S.pools[t]} lumen is dragged under.`); delete S.pools[t]; }
     if (TERR[t].type === 'open') for (const f of S.order) {
       if (f === 'warden' || allied(S, f, 'warden')) continue;
-      const n = this.drownAll(f, t); if (n) this.log(`${fname(f)} loses ${n} to the Undertow.`);
+      const n = this.drownAll(f, t); if (n) this.log(`${fname(f)} loses ${n} to the Undertow.`, 'key');
     }
     if (!size(tokensIn(S, t, 'warden'))) return;
     if (TERR[t].type === 'open' && (yield* this.window('undertow', 'warden', `riding the Undertow in ${tname(t)}`))) { this.log(`The Kelp Wardens loses ${this.drownAll('warden', t)}.`); return; }
@@ -374,7 +374,7 @@ export class Game {
 
   *parleyRound() {
     const S = this.S, prev = S.phase; S.phase = 'parley'; S.parley = { proposals: [], next: 1, asked: [] };
-    this.log('Parley: alliances may be made and broken.');
+    this.log('Parley: alliances may be made and broken.', 'key');
     yield Object.fromEntries(S.order.map(f => [f, { kind: 'parley', data: () => ({}), check: () => ({ done: true }) }]));
     S.parley = null; S.phase = prev;
     this.log(S.alliances.length ? `Alliances: ${S.alliances.map(m => m.map(fname).join(' + ')).join('; ')}.` : 'Nobody is allied.');
@@ -400,7 +400,7 @@ export class Game {
     for (const m of p.members) this.leaveAlliance(m);
     S.alliances.push([...p.members]);
     S.parley.proposals = S.parley.proposals.filter(x => !x.members.some(m => p.members.includes(m)));
-    this.log(`${p.members.map(fname).join(' + ')} are now allied.`, 'bloom');
+    this.log(`${p.members.map(fname).join(' + ')} are now allied.`, 'bloom key');
   }
   op_decline(f, { id }) { this.inParley(); const P = this.S.parley, p = P.proposals.find(x => x.id === id); if (!p || !p.members.includes(f)) no('That proposal is gone.'); P.proposals = P.proposals.filter(x => x !== p); this.log(`${fname(f)} declines an alliance.`); }
   op_leave(f) { this.inParley(); if (!alliesOf(this.S, f).length) no('You are not in an alliance.'); this.leaveAlliance(f); this.log(`${fname(f)} breaks from their alliance.`, 'boom'); }
@@ -737,7 +737,7 @@ export class Game {
       const win = T[agg] >= T[def] ? agg : def, loser = opp(win);
       Object.assign(res, { how: 'battle', winner: win, totals: T });
       let bounty = 0;
-      for (const f of both) if (D[f] && P[f].leader) { this.kill(P[f].leader); res.killed.push(P[f].leader); bounty += LEADERS[P[f].leader].v; this.log(`${lname(P[f].leader)} is killed.`, '', true); }
+      for (const f of both) if (D[f] && P[f].leader) { this.kill(P[f].leader); res.killed.push(P[f].leader); bounty += LEADERS[P[f].leader].v; this.log(`${lname(P[f].leader)} is killed.`, 'key', true); }
       this.log(`${fname(win)} wins, ${T[win]} to ${T[loser]}.`, 'battle', true);
       for (const f of both) this.spend(f, P[f]);
       this.routed(loser); this.dump(loser, P[loser]);
@@ -777,10 +777,10 @@ export class Game {
     if (!a.take || (yield* this.window('capture', 'ledger', `taking a leader from ${fname(loser)}`))) return;
     const pool2 = pick(); if (!pool2.length) return;
     const l = pool2[this.rand(pool2.length)];
-    S.captives[l] = 'ledger'; this.log(`The Black Ledger takes a hostage from ${fname(loser)}.`);
+    S.captives[l] = 'ledger'; this.log(`The Black Ledger takes a hostage from ${fname(loser)}.`, 'key');
     this.note(loser, `${lname(l)} has been taken hostage.`);
     const k = yield* this.one('ledger', { kind: 'hostage', data: () => ({ leader: l }), check: a => ({ kill: !!a.kill }) });
-    if (k.kill) { this.kill(l); S.lumen.ledger += 2; this.log(`${lname(l)} is drowned for 2 lumen.`); }
+    if (k.kill) { this.kill(l); S.lumen.ledger += 2; this.log(`${lname(l)} is drowned for 2 lumen.`, 'key'); }
   }
 
   planData(f) {

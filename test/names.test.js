@@ -11,7 +11,7 @@ test('NAMES.md describes every constant', () => {
 test('built-in names leave text unchanged apart from plural verbs', () => {
   const tr = translator(defaults());
   assert.equal(tr('A haven, an Undertow and the Black Ledger’s Veto.'), 'A haven, an Undertow and the Black Ledger’s Veto.');
-  assert.equal(tr('The Kelp Wardens passes. The Kelp Wardens loses 3. The Kelp Wardens is now played. The Masque passes.'), 'The Kelp Wardens pass. The Kelp Wardens lose 3. The Kelp Wardens are now played. The Masque passes.');
+  assert.equal(tr('The Kelp Wardens passes. The Kelp Wardens loses 3. The Kelp Wardens is now played. The Masque passes.'), 'The Kelp Wardens pass. The Kelp Wardens lose 3. The Kelp Wardens are now played. The Masque passes.'); assert.equal(tr('The Kelp Wardens wins, 8 to 1.'), 'The Kelp Wardens win, 8 to 1.');
 });
 test('renaming covers articles, plurals, short forms and swaps, and never touches player text', () => {
   const n = defaults(); n.factions.FACTION_2 = { ...n.factions.FACTION_2, name: 'House Example', short: 'Example', plural: true };
