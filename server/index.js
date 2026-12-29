@@ -20,6 +20,8 @@ const QUICK = new Set(['bid', 'veto', 'barometer', 'charge', 'treachery', 'embar
 const GRACE = +(process.env.GYRE_GRACE ?? 60000);
 // Seconds a person may take over a decision before the computer plays for them. 0 switches this off.
 const AWAY = Math.max(0, Number(process.env.GYRE_AWAY || 60)) || 0;
+// The same when only one person is playing, so nobody else is kept waiting. Three hours, unless GYRE_AWAY is off or longer.
+const AWAY_SOLO = Math.max(0, Number(process.env.GYRE_AWAY_SOLO || (AWAY && Math.max(AWAY, 10800)))) || 0;
 const TIMERS = [5, 15, 30, 0];
 // Saved games can be left alone for one run. They are neither loaded nor changed.
 const FRESH = process.env.GYRE_SAVES === 'ignore';
@@ -47,7 +49,7 @@ class Room {
   online(p) { return (this.streams.get(p.token)?.size || 0) > 0; }
   state(p) {
     const people = this.players.map(q => ({ id: q.id, name: q.name, f: q.f, bot: q.bot, host: !!q.host, online: q.bot || this.online(q), me: q === p }));
-    return { code: this.code, host: !!p.host, people, away: p.away ? AWAY || null : null, awayIn: this.dueFor(p.f) ? this.dueFor(p.f) - Date.now() : null, opts: this.opts, timer: this.timer, deadline: this.deadline ? this.deadline - Date.now() : null, game: this.game ? this.game.view(p.f) : null };
+    return { code: this.code, host: !!p.host, people, away: p.away ? this.patience() || null : null, awayIn: this.dueFor(p.f) ? this.dueFor(p.f) - Date.now() : null, opts: this.opts, timer: this.timer, deadline: this.deadline ? this.deadline - Date.now() : null, game: this.game ? this.game.view(p.f) : null };
   }
   push() { for (const p of this.players) for (const res of this.streams.get(p.token) || []) res.write(`data: ${JSON.stringify(this.state(p))}\n\n`); }
   changed() { if (!rooms.has(this.code)) return; this.clock(); this.watchAway(); this.save(); this.push(); this.wake(); }
@@ -70,13 +72,15 @@ class Room {
   // Anyone who has kept the table waiting too long is played by the computer until they say they are back.
   // The clock only runs while somebody is connected, so a table left alone is still there later.
   occupied() { return this.players.some(q => here(q) && this.online(q)); }
-  dueFor(f) { return this.due.get(`${this.game?.top?.pending?.id}:${f}`); }
+  patience() { return this.players.filter(q => here(q) && q.f).length === 1 ? AWAY_SOLO : AWAY; }
+  // `due` holds when each wait began, so the limit follows people leaving.
+  dueFor(f) { const t = this.due.get(`${this.game?.top?.pending?.id}:${f}`); return t && t + this.patience() * 1000; }
   active(p) { for (const k of this.due.keys()) if (k.endsWith(':' + p.f)) this.due.delete(k); }
   watchAway() {
     clearTimeout(this.awayTimer); const g = this.game, was = this.due; this.due = new Map();
-    if (!AWAY || !g || g.S.over || !this.occupied()) return;
-    for (const f of g.waiting()) if (!g.S.bots.includes(f)) { const k = `${g.top.pending.id}:${f}`; this.due.set(k, was.get(k) ?? Date.now() + AWAY * 1000); }
-    if (this.due.size) this.awayTimer = setTimeout(() => this.takeOver(), Math.max(0, Math.min(...this.due.values()) - Date.now()));
+    if (!this.patience() || !g || g.S.over || !this.occupied()) return;
+    for (const f of g.waiting()) if (!g.S.bots.includes(f)) { const k = `${g.top.pending.id}:${f}`; this.due.set(k, was.get(k) ?? Date.now()); }
+    if (this.due.size) this.awayTimer = setTimeout(() => this.takeOver(), Math.min(2 ** 31 - 1, Math.max(0, Math.min(...this.due.values()) + this.patience() * 1000 - Date.now())));
   }
   takeOver() {
     const g = this.game, late = g.waiting().filter(f => this.dueFor(f) <= Date.now() + 5);

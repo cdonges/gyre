@@ -129,7 +129,8 @@ function render() {
   shell.map.replaceChildren(drawMap(v, ui, tr)); mine(v); seats(v); feed(v); popups(v.log);
   if (v.lastBattle && lastBattle != null && v.lastBattle.n !== lastBattle) showBattle(v.lastBattle); lastBattle = v.lastBattle?.n || 0;
 }
-const awayPanel = v => [H('The computer is playing for you', st.away ? `You took longer than ${st.away} seconds, so it stepped in to keep the game moving.` : 'It will carry on until you take your seat back.'), row(go('I’m back', () => act({ type: 'computer', id: st.people.find(p => p.me).id, on: false }))), h('div', { class: 'after' }, waitPanel({ ...v, canRetract: false }))];
+const span = s => { const [n, u] = s >= 3600 ? [s / 3600, 'hour'] : s >= 120 ? [s / 60, 'minute'] : [s, 'second'], x = Math.round(n * 10) / 10; return `${x} ${u}${x === 1 ? '' : 's'}`; };
+const awayPanel = v => [H('The computer is playing for you', st.away ? `You took longer than ${span(st.away)}, so it stepped in to keep the game moving.` : 'It will carry on until you take your seat back.'), row(go('I’m back', () => act({ type: 'computer', id: st.people.find(p => p.me).id, on: false }))), h('div', { class: 'after' }, waitPanel({ ...v, canRetract: false }))];
 // Counts down in place, so the panel is not redrawn under the player's hands.
 function awayNote() { const e = document.querySelector('.awaynote'); if (!e || !st) return; const s = Math.max(0, Math.ceil((st.awayIn - (Date.now() - st.at)) / 1000)); e.textContent = s <= 20 ? tr(`The computer will play for you in ${s} second${s === 1 ? '' : 's'}.`) : ''; }
 setInterval(awayNote, 1000);

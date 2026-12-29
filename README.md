@@ -22,7 +22,7 @@ Start a table, add computer players or share the invite link, then press Start g
 
 Games are saved in `data/` after every action and resume when the server restarts. To start without them, run `GYRE_SAVES=ignore npm start`. The old saves are left untouched and come back the next time you start normally.
 
-If the host leaves, or is offline for a minute, another player becomes host. Leaving a game in progress hands your seat to the computer. If someone takes longer than 60 seconds over a decision, the computer plays for them until they press "I’m back". Set `GYRE_AWAY` to another number of seconds, or to `0` to switch this off. The clock stops while nobody is connected.
+If the host leaves, or is offline for a minute, another player becomes host. Leaving a game in progress hands your seat to the computer. If someone takes longer than 60 seconds over a decision, the computer plays for them until they press "I’m back". With only one person in the game, they get 3 hours. Set `GYRE_AWAY` and `GYRE_AWAY_SOLO` to other numbers of seconds, or to `0` to switch either off. `GYRE_AWAY=0` on its own switches off both. The clock stops while nobody is connected.
 
 Computer players take 2.5 seconds over each decision, and a third of that over bids and secret choices. Set `GYRE_PACE` to another number of milliseconds to change this, such as `GYRE_PACE=4000 npm start`.
 

@@ -20,4 +20,6 @@ services:
       # Seconds a player may take over a decision before the computer plays for them,
       # until they press "I'm back". 60 if not set; 0 switches it off.
       # GYRE_AWAY: 60
+      # The same when only one person is playing. 10800 (3 hours) if not set; 0 switches it off.
+      # GYRE_AWAY_SOLO: 10800
       # GYRE_SAVES: ignore # start without the saved games, which are kept

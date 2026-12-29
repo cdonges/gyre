@@ -77,6 +77,17 @@ test('GYRE_AWAY=0 never takes over', async () => {
   const d = waitingGame(), s = await serve(d, { GYRE_AWAY: '0' });
   try { const w = await s.watch('a'); await sleep(700); assert.deepEqual(w.state.game.bots, []); assert.equal(w.state.awayIn, null); } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
 });
+test('the only person left in a game gets the longer time', async () => {
+  for (const [env, limit] of [[{ GYRE_AWAY: '2', GYRE_AWAY_SOLO: '0.6' }, 0.6], [{ GYRE_AWAY: '0.6' }, 10800], [{ GYRE_AWAY: '0' }, 0]]) {
+    const d = waitingGame(), s = await serve(d, env);
+    try {
+      const a = await s.watch('a'), mine = a.state.game.auction.turn === a.state.game.you, stay = mine ? 'a' : 'b', w = mine ? a : await s.watch('b'), f = w.state.game.you;
+      await s.act(mine ? 'b' : 'a', { type: 'leave' }); await until('one person', () => w.state.game.bots.length === 1);
+      if (limit === 0.6) { await until('takeover', () => w.state.game.bots.includes(f)); assert.equal(w.state.away, 0.6); }
+      else { await sleep(800); assert.ok(!w.state.game.bots.includes(f), stay); if (limit) assert.ok(w.state.awayIn > 10790e3 && w.state.awayIn <= 10800e3); else assert.equal(w.state.awayIn, null); }
+    } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+  }
+});
 test('covering a secret decision does not reveal who had to make it', async () => {
   let g, seed = 1; const secret = () => !g.S.over && g.view(null).waiting === null;
   do { g = new Game({ factions: ['ledger', 'mint', 'ferry', 'seer'], seed: seed++ }); while (!g.S.over && !secret()) for (const f of g.S.order) if (!g.S.over && !secret()) step(g, f); } while (g.S.over);
