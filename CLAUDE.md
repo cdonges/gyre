@@ -11,7 +11,7 @@ Browser strategy game for 2–6 players, people or AI. Plain JavaScript (ES modu
     node test/sim.js 100 5000                    # 100 AI-only games from seed 5000, with audits
     node test/arena.js old-ai.js 100 1           # current AI against another copy of server/ai.js
 
-Environment: `PORT`, `HOST`, `GYRE_DATA` (saves folder), `GYRE_NAMES` (names file), `GYRE_SAVES=ignore` (start without loading saves), `GYRE_PACE` (ms an AI takes over each decision, 2500 by default; a third of that for bids and secret choices), `GYRE_GRACE` (ms before an offline host is replaced), `GYRE_AWAY` (seconds before the computer plays for a slow person, 0 for never), `GYRE_AWAY_SOLO` (the same when only one person is playing, 10800 by default). When testing by hand, point `GYRE_DATA` at a temporary folder so real saves in `data/` are untouched.
+Environment: `PORT`, `HOST`, `GYRE_DATA` (saves folder), `GYRE_NAMES` (names file), `GYRE_SAVES=ignore` (start without loading saves), `GYRE_PACE` (ms an AI takes over each decision, 2500 by default; a third of that for bids and secret choices), `GYRE_GRACE` (ms before an offline host is replaced), `GYRE_AWAY` (seconds before the computer plays for a slow person, 0 for never), `GYRE_AWAY_SOLO` (the same when only one person is playing, 10800 by default), `GYRE_KEEP_DONE` and `GYRE_KEEP` (days before finished and unfinished tables are deleted, 7 and 30 by default, 0 for never). When testing by hand, point `GYRE_DATA` at a temporary folder so real saves in `data/` are untouched.
 
 After changing the engine, shared rules or AI, run the tests **and** a few hundred simulated games. Run simulations in parallel with different start seeds. AI choices use `Math.random`, so a seed fixes the setup but not the whole game; to reproduce one exactly, replay its saved inputs.
 
@@ -41,6 +41,13 @@ After changing the engine, shared rules or AI, run the tests **and** a few hundr
 - Write log lines with singular verbs, even for the Kelp Wardens; `tr()` fixes plurals.
 - Wrap text typed by players in `raw()` so it is not renamed. Build DOM with `h()`, which escapes and translates; don't use `innerHTML`.
 - The constants in the names files are numbered by order in `data.js`, `TERMS` and `COLOURS`, so add new entries at the end of their list; inserting one renumbers the user's names. After adding or renaming one, update `NAMES.md` (a test checks it) and `names.json`, keeping any names the user has changed.
+
+## Releases
+
+- Bump `version` in `package.json` and tag the commit `vX.Y.Z`. Pushing the tag tests and publishes the Docker image.
+- **Bump the major version if deploying will disrupt users**: games in progress stop loading or play out differently, or the person running the server must change their settings, names file or data folder. Say what will break before releasing, and in the tag message. A brief reconnect while the server restarts does not count.
+- Otherwise, bump the minor version for new features and the patch version for fixes and small changes.
+- If unsure whether old saves still load, replay some made with the last release before choosing the version.
 
 ## Rules and content
 

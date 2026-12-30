@@ -24,6 +24,9 @@ const AWAY = Math.max(0, Number(process.env.GYRE_AWAY || 60)) || 0;
 const AWAY_SOLO = Math.max(0, Number(process.env.GYRE_AWAY_SOLO || (AWAY && Math.max(AWAY, 10800)))) || 0;
 // Seconds to bid, the standard first, and the least that someone playing only against computers gets.
 const TIMERS = [10, 15, 30, 0], BID_SOLO = 30;
+// Days without a change before a table nobody is connected to is deleted: finished games, then everything else. 0 keeps them for good.
+const days = (v, d) => { const n = parseFloat(v); return n >= 0 ? n : d; };
+const KEEP_DONE = days(process.env.GYRE_KEEP_DONE, 7), KEEP = days(process.env.GYRE_KEEP, 30);
 // Saved games can be left alone for one run. They are neither loaded nor changed.
 const FRESH = process.env.GYRE_SAVES === 'ignore';
 fs.mkdirSync(DATA, { recursive: true });
@@ -103,7 +106,15 @@ class Room {
     if (g && p.f) { p.left = true; if (!g.S.over && !g.S.bots.includes(p.f)) g.op(p.f, { op: 'bot', on: true }); } else this.players = this.players.filter(q => q !== p);
     if (p.host) { p.host = false; this.passHost(); }
     // Nobody can get back into a lobby without people.
-    if (!g && !this.players.some(here)) { clearTimeout(this.hostTimer); rooms.delete(this.code); fs.rmSync(path.join(DATA, this.code + '.json'), { force: true }); }
+    if (!g && !this.players.some(here)) this.remove();
+  }
+  remove() { for (const t of [this.hostTimer, this.bidTimer, this.awayTimer, this.botTimer]) clearTimeout(t); rooms.delete(this.code); fs.rmSync(path.join(DATA, this.code + '.json'), { force: true }); }
+  // A game everyone has left counts as finished. The file's date is when the table last changed.
+  tidy() {
+    if (this.players.some(q => this.online(q))) return;
+    const done = this.game && (this.game.S.over || !this.players.some(here)), keep = done ? KEEP_DONE : KEEP; if (!keep) return;
+    const age = (Date.now() - fs.statSync(path.join(DATA, this.code + '.json')).mtimeMs) / 864e5; if (age < keep) return;
+    this.remove(); console.log(`${new Date().toISOString()} Table ${this.code} deleted: ${done ? 'finished' : 'unfinished'}, unchanged for ${Math.floor(age)} days`);
   }
   // Prefer someone connected, then someone with a seat.
   passHost(connected) {
@@ -164,6 +175,8 @@ if (!FRESH) for (const f of fs.readdirSync(DATA).filter(x => x.endsWith('.json')
   const { config, inputs, ...d } = JSON.parse(fs.readFileSync(path.join(DATA, f)));
   const r = new Room({ ...d, game: config ? Game.replay(config, inputs) : null }); r.next = Math.max(0, ...r.players.map(p => p.id)) + 1; rooms.set(r.code, r); r.clock(); r.wake();
 } catch (e) { console.error('Could not restore', f, e.message); }
+const tidy = () => { for (const r of [...rooms.values()]) try { r.tidy(); } catch (e) { console.error(`[${r.code}]`, e.message); } };
+tidy(); setInterval(tidy, 864e5).unref();
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const body = req => new Promise((ok, bad) => { let s = ''; req.on('data', c => { s += c; if (s.length > 20000) { bad(new RuleError('That is too much data.')); req.destroy(); } }); req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch { bad(new RuleError('Bad request.')); } }); });

@@ -22,6 +22,8 @@ Start a table, add computer players or share the invite link, then press Start g
 
 Games are saved in `data/` after every action and resume when the server restarts. To start without them, run `GYRE_SAVES=ignore npm start`. The old saves are left untouched and come back the next time you start normally.
 
+Old tables are deleted when the server starts and once a day after that. Finished games, and games everyone has left, go after 7 days without a change. Unfinished games and lobbies go after 30. A table is never deleted while someone is connected to it. Set `GYRE_KEEP_DONE` and `GYRE_KEEP` to other numbers of days, or to `0` to keep them for good. Saves that cannot be loaded are left alone.
+
 If the host leaves, or is offline for a minute, another player becomes host. Leaving a game in progress hands your seat to the computer. If someone takes longer than 60 seconds over a decision, the computer plays for them until they press "I’m back". With only one person in the game, they get 3 hours. Set `GYRE_AWAY` and `GYRE_AWAY_SOLO` to other numbers of seconds, or to `0` to switch either off. `GYRE_AWAY=0` on its own switches off both. The clock stops while nobody is connected.
 
 Each player has 10 seconds to bid before they pass automatically. The host can change this to 15 or 30 seconds, or no limit, before the game starts. Someone playing only against the computer always gets at least 30 seconds.

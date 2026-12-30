@@ -116,6 +116,17 @@ test('a bid gets the longer time once the computer has every other seat', async 
     } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
   }
 });
+test('old tables are deleted, finished ones sooner', async () => {
+  const base = JSON.parse(fs.readFileSync(path.join(dir, 'first-bid.txt'))), g = new Game({ factions: ['ledger', 'mint'], seed: 1 }); while (!g.S.over) for (const f of g.S.order) if (!g.S.over) step(g, f);
+  const over = { config: g.config, inputs: g.inputs }, left = { players: base.players.map(p => ({ ...p, left: true })) }, lobby = { config: undefined, inputs: undefined };
+  const files = { OLDAA: [31, {}], NEWAA: [29, {}], OLDBB: [8, over], NEWBB: [6, over], OLDCC: [8, left], NEWCC: [6, left], OLDDD: [31, lobby], NEWDD: [29, lobby], BADAA: [99, null] };
+  const all = Object.keys(files).sort(), fresh = all.filter(c => !c.startsWith('OLD'));
+  for (const [env, want] of [[{}, fresh], [{ GYRE_KEEP: 'x', GYRE_KEEP_DONE: '' }, fresh], [{ GYRE_KEEP: '0', GYRE_KEEP_DONE: '0' }, all], [{ GYRE_SAVES: 'ignore' }, all]]) {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gyre-test-'));
+    for (const [code, [age, x]] of Object.entries(files)) { const f = path.join(d, code + '.json'), t = Date.now() / 1000 - age * 86400; fs.writeFileSync(f, x ? JSON.stringify({ ...base, ...x, code }) : '{'); fs.utimesSync(f, t, t); }
+    const s = await serve(d, env); try { assert.deepEqual(fs.readdirSync(d).map(f => f.slice(0, 5)).sort(), want); } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+  }
+});
 test('chat and switching to the computer and back do not extend the time to bid', async () => {
   // The computer is slow here, so it cannot act in the moment it holds the seat.
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gyre-test-')); fs.writeFileSync(path.join(d, 'BBBBB.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(dir, 'first-bid.txt'))), timer: 5 }));

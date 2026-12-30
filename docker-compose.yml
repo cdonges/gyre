@@ -22,4 +22,8 @@ services:
       # GYRE_AWAY: 60
       # The same when only one person is playing. 10800 (3 hours) if not set; 0 switches it off.
       # GYRE_AWAY_SOLO: 10800
+      # Days without a change before a table is deleted: finished games (7 if not set),
+      # and unfinished ones (30 if not set). 0 keeps them for good.
+      # GYRE_KEEP_DONE: 7
+      # GYRE_KEEP: 30
       # GYRE_SAVES: ignore # start without the saved games, which are kept
