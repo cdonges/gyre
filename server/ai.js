@@ -53,7 +53,7 @@ const WEAPONS = ['blade', 'venom', 'lance'], GUARDS = ['mail', 'antidote'];
 const leadersOf = (v, f, t) => Object.keys(LEADERS).filter(l => LEADERS[l].f === f && !v.dead.includes(l) && (!v.used[l] || v.used[l] === t));
 const kills = (w, d) => w === 'lance' || (w === 'blade' && d !== 'mail') || (w === 'venom' && d !== 'antidote');
 // Chance that a rival has one of my leaders in their pay. They tend to keep the strongest they drew.
-const betrayal = (v, l, f) => (LEADERS[l].f === f ? 1 : (f === 'ledger' ? 0.8 : 0.12 + 0.07 * lv(l)) * 4 / (5 * v.order.length));
+const betrayal = (v, l, f) => (v.loyal.includes(l) ? 0 : LEADERS[l].f === f ? 1 : (f === 'ledger' ? 0.8 : 0.12 + 0.07 * lv(l)) * 4 / (5 * v.order.length));
 function guesses(v, a, n) {
   const known = v.battle?.open?.f === a.opp ? v.battle.open.plan : null, el = v.battle?.seen?.f === a.opp ? v.battle.seen : null, cue = v.battle?.voice?.f === a.opp ? v.battle.voice : null;
   const gone = new Set([...v.hand, ...v.discard]), pool = CARDS.filter(c => !gone.has(c.id)).map(c => c.kind), heads = leadersOf(v, a.opp, a.t).sort((x, y) => lv(y) - lv(x));
@@ -333,7 +333,7 @@ export function operation(v) {
   if (v.opts.special && f === 'mint' && held('veto') !== undefined && size(v.tanks[f]) >= 6 && v.ask && v.phase !== 'battle') { const s = Math.min(3, v.tanks[f].s); return { op: 'special', card: held('veto'), s, n: 3 - s }; }
   if (held('question') !== undefined && v.battle && v.ask?.kind === 'plan' && v.ask.leaders.length) {
     const top = [...v.ask.leaders].sort((x, y) => lv(y) - lv(x))[0];
-    if (LEADERS[top].f === f) return { op: 'question', to: v.ask.opp, q: { type: 'turncoat', leader: top } };
+    if (LEADERS[top].f === f && !v.loyal.includes(top)) return { op: 'question', to: v.ask.opp, q: { type: 'turncoat', leader: top } };
   }
   const ally = alliesOf(v, f)[0];
   if (ally && f === 'mint' && v.lumen > 12 && !(v.pledges[ally] > 0)) return { op: 'pledge', to: ally, amt: 5 };

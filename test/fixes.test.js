@@ -1,6 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { bench, card } from './util.js';
 import * as R from '../shared/rules.js';
+import { Game } from '../server/engine.js'; import { LEADERS } from '../shared/data.js';
 const fight = (fs, opts, prep = () => {}) => { const g = bench(fs, opts); g.put2(fs[0], 'R:2', 5); g.put2(fs[1], 'R:2', 5); g.S.phase = 'battle'; prep(g); g.go(g.battleRound()); return g; };
 const V = card('veto'), V2 = card('veto', 1), B = card('blade'), M = card('mail');
 
@@ -52,4 +53,18 @@ test('chat goes to everyone, allies or one faction, and nobody else sees it', ()
   g.op('ledger', { op: 'chat', text: 'open' }); g.op('ledger', { op: 'chat', text: 'pact', to: 'allies' }); g.op('ledger', { op: 'chat', text: 'secret', to: 'ferry' });
   const saw = f => g.view(f).chat.map(c => c.text); assert.deepEqual(saw('ledger'), ['open', 'pact', 'secret']); assert.deepEqual(saw('mint'), ['open', 'pact']); assert.deepEqual(saw('ferry'), ['open', 'secret']); assert.deepEqual(saw(null), ['open']);
   for (const to of ['ledger', 'warden', 'nobody']) assert.throws(() => g.op('ledger', { op: 'chat', text: 'x', to }), /another player/); assert.equal(g.S.chat.length, 3);
+});
+test('your own leaders in the turncoat draw are shown to you alone, and you must pick a rival', () => {
+  let seen = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const g = new Game({ factions: ['mint', 'seer', 'ledger'], seed });
+    for (const f of ['mint', 'seer']) {
+      const v = g.view(f), a = v.ask; if (a?.kind !== 'turncoat') continue;
+      const own = a.drawn.filter(l => !a.rivals.includes(l)); assert.deepEqual(v.loyal, own); assert.ok(own.every(l => LEADERS[l].f === f)); if (!own.length) continue;
+      assert.throws(() => g.submit(f, { leader: own[0] }), /rival leader you drew/);
+      g.submit(f, { leader: a.rivals[0] }); assert.deepEqual(g.view(f).loyal, own); seen++;
+    }
+    for (const f of g.S.order) for (const l of g.S.loyal[f]) assert.ok(g.S.order.every(x => x === f || !g.S.turncoats[x].includes(l)));
+  }
+  assert.ok(seen > 5);
 });

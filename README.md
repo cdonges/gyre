@@ -82,6 +82,7 @@ A save is the list of inputs, replayed through the engine. Changing the engine c
 
 Where the rulebook is silent or unclear, the game does this:
 
+- **Turncoats:** you must choose a rival leader if you drew one. If all four are your own, you have nobody in your pay. Your own leaders that you draw can never betray you, and the game shows you which they are.
 - **Hydrofoils:** checked after shipping, so landing in a port gives a three-territory move that turn.
 - **Barometer:** cannot be used on turn one, when the squall is being placed.
 - **Alms:** paid automatically.

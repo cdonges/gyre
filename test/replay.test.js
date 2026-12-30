@@ -5,7 +5,7 @@ test('a saved game replays to exactly the same state, and views hide secrets', (
     const g = play(config(seed)), h = Game.replay(JSON.parse(JSON.stringify(g.config)), JSON.parse(JSON.stringify(g.inputs)));
     assert.deepEqual(JSON.parse(JSON.stringify(h.S)), JSON.parse(JSON.stringify(g.S)));
   }
-  const g = new Game({ factions: ['ledger', 'mint', 'masque'], seed: 3 }), s = JSON.stringify(g.view(null)); for (const k of ['hands', 'turncoats', 'prophecy', 'marker', 'rng', 'bloomDeck"']) assert.ok(!s.includes(`"${k}`), k);
+  const g = new Game({ factions: ['ledger', 'mint', 'masque'], seed: 3 }), s = JSON.stringify(g.view(null)); for (const k of ['hands', 'turncoats', 'loyal', 'prophecy', 'marker', 'rng', 'bloomDeck"']) assert.ok(!s.includes(`"${k}`), k);
 });
 test('looking at the game never changes it', () => {
   const g = new Game({ factions: ['seer', 'ledger', 'mint'], opts: { adv: true }, seed: 9 });

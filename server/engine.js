@@ -33,7 +33,7 @@ export class Game {
       lumen: per(f => FACTIONS[f].start), hands: per(() => []), pledges: {},
       reserves: per(f => { const s = opts.adv ? FACTIONS[f].stars || 0 : 0; return { n: 20 - s, s }; }),
       tanks: per(() => ({ n: 0, s: 0 })),
-      dead: [], captives: {}, used: {}, cycle: {}, turncoats: per(() => []), prophecy: null,
+      dead: [], captives: {}, used: {}, cycle: {}, turncoats: per(() => []), loyal: per(() => []), prophecy: null,
       deck: [], discard: [], removed: [], bloomDeck: [], bloomDiscard: [], last: [null, null], tows: [],
       marker: null, wheelers: null, auction: null, battle: null, parley: null, turnF: null, peek: false, sight: false,
       losses: 0, conjTurn: null, conjUsed: 0, conjDead: false,
@@ -206,6 +206,8 @@ export class Game {
     const asks = {};
     for (const f of S.order) {
       const rivals = drawn[f].filter(l => LEADERS[l].f !== f);
+      // Nobody else can have drawn these, so they can never betray their owner.
+      S.loyal[f] = drawn[f].filter(l => LEADERS[l].f === f);
       if (f === 'ledger') { S.turncoats[f] = rivals; continue; }
       if (!rivals.length) continue;
       asks[f] = { kind: 'turncoat', data: () => ({ drawn: drawn[f], rivals }), check: a => (rivals.includes(a.leader) ? { leader: a.leader } : no('Choose a rival leader you drew.')) };
@@ -988,7 +990,7 @@ export class Game {
       used: S.used, needed: R.havensNeeded(S),
     };
     if (f) Object.assign(v, {
-      lumen: S.lumen[f], hand: S.hands[f], turncoats: S.turncoats[f], notes: S.notes[f], pledges: S.pledges[f] || {},
+      lumen: S.lumen[f], hand: S.hands[f], turncoats: S.turncoats[f], loyal: S.loyal[f], notes: S.notes[f], pledges: S.pledges[f] || {},
       backing: Object.fromEntries(alliesOf(S, f).map(g => [g, S.pledges[g]?.[f] || 0])),
       captives: Object.keys(S.captives).filter(l => f === 'ledger' || LEADERS[l].f === f),
       prophecy: f === 'masque' ? S.prophecy : null, marker: f === 'warden' ? S.marker : null,
