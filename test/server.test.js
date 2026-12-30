@@ -99,9 +99,21 @@ test('covering a secret decision does not reveal who had to make it', async () =
 });
 test('bidders get 10 seconds, or 30 against only the computer', async () => {
   for (const [timer, alone, want] of [[5, false, 10], [10, false, 10], [10, true, 30], [15, true, 30], [0, true, null]]) {
-    const d = waitingGame(), file = path.join(d, 'BBBBB.json'), save = JSON.parse(fs.readFileSync(file)); save.timer = timer; save.players[1].left = alone; fs.writeFileSync(file, JSON.stringify(save));
+    const d = waitingGame(), file = path.join(d, 'BBBBB.json'), save = JSON.parse(fs.readFileSync(file)); save.timer = timer; const turn = Game.replay(save.config, save.inputs).waiting()[0]; save.players.find(p => p.f !== turn).left = alone; fs.writeFileSync(file, JSON.stringify(save));
     const s = await serve(d, {});
-    try { const { deadline } = (await s.watch('a')).state; if (want) assert.ok(deadline > want * 1000 - 3000 && deadline <= want * 1000, `${timer} ${alone}: ${deadline}`); else assert.equal(deadline, null); } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+    try { const { deadline } = (await s.watch(save.players.find(p => p.f === turn).token)).state; if (want) assert.ok(deadline > want * 1000 - 3000 && deadline <= want * 1000, `${timer} ${alone}: ${deadline}`); else assert.equal(deadline, null); } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+  }
+});
+test('a bid gets the longer time once the computer has every other seat', async () => {
+  for (const how of ['leave', 'computer']) {
+    const d = waitingGame(), file = path.join(d, 'BBBBB.json'), save = JSON.parse(fs.readFileSync(file)); save.timer = 10; fs.writeFileSync(file, JSON.stringify(save));
+    const s = await serve(d, {});
+    try {
+      const a = await s.watch('a'), mine = a.state.game.auction.turn === a.state.game.you, other = mine ? 'b' : 'a', w = mine ? a : await s.watch('b'), id = save.players.find(p => p.token === other).id;
+      await sleep(1000); assert.ok(w.state.deadline <= 10000);
+      await s.act(other, how === 'leave' ? { type: 'leave' } : { type: 'computer', id, on: true }); await until('more time', () => w.state.deadline > 20000); assert.ok(w.state.deadline < 29200, 'time already used still counts');
+      if (how === 'computer') { await s.act(other, { type: 'computer', id, on: false }); await until('return', () => !w.state.game.bots.length); assert.ok(w.state.deadline > 20000, 'time is not taken back'); }
+    } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
   }
 });
 test('chat and switching to the computer and back do not extend the time to bid', async () => {

@@ -60,21 +60,22 @@ class Room {
     clearTimeout(this.bidTimer); this.deadline = null;
     const g = this.game; if (!g || !this.timer || g.S.over) return;
     const f = g.waiting()[0], p = g.top?.pending, now = Date.now(); let b = this.bid;
-    if (!f || p.asks[f].kind !== 'bid') { if (b?.due) { b.left = Math.max(0, b.due - now); b.due = null; } return; }
-    if (b?.id !== p.id) b = this.bid = { id: p.id, left: (this.solo() ? Math.max(this.timer, BID_SOLO) : this.timer) * 1000, due: null };
-    b.due ??= now + b.left;
+    if (!f || p.asks[f].kind !== 'bid') { if (b?.since) { b.used += now - b.since; b.since = null; } return; }
+    if (b?.id !== p.id) b = this.bid = { id: p.id, used: 0, since: null, limit: this.timer };
+    // Time is added if the other people go partway through a bid, and not taken back if they return.
+    if (!this.players.some(q => here(q) && q.f && q.f !== f && !g.S.bots.includes(q.f))) b.limit = Math.max(b.limit, BID_SOLO);
+    b.since ??= now; const due = b.since - b.used + b.limit * 1000;
     if (g.S.bots.includes(f)) return;
-    this.deadline = b.due;
+    this.deadline = due;
     this.bidTimer = setTimeout(() => {
       if (g.top?.pending?.id !== b.id) return;
       try { g.submit(f, { bid: null }); this.changed(); } catch (e) { console.error(`[${this.code}]`, e); }
-    }, Math.max(0, b.due - now));
+    }, Math.max(0, due - now));
   }
   // Anyone who has kept the table waiting too long is played by the computer until they say they are back.
   // The clock only runs while somebody is connected, so a table left alone is still there later.
   occupied() { return this.players.some(q => here(q) && this.online(q)); }
-  solo() { return this.players.filter(q => here(q) && q.f).length === 1; }
-  patience() { return this.solo() ? AWAY_SOLO : AWAY; }
+  patience() { return this.players.filter(q => here(q) && q.f).length === 1 ? AWAY_SOLO : AWAY; }
   // `due` holds when each wait began, so the limit follows people leaving.
   dueFor(f) { const t = this.due.get(`${this.game?.top?.pending?.id}:${f}`); return t && t + this.patience() * 1000; }
   active(p) { for (const k of this.due.keys()) if (k.endsWith(':' + p.f)) this.due.delete(k); }
