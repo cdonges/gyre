@@ -22,7 +22,8 @@ const GRACE = +(process.env.GYRE_GRACE ?? 60000);
 const AWAY = Math.max(0, Number(process.env.GYRE_AWAY || 60)) || 0;
 // The same when only one person is playing, so nobody else is kept waiting. Three hours, unless GYRE_AWAY is off or longer.
 const AWAY_SOLO = Math.max(0, Number(process.env.GYRE_AWAY_SOLO || (AWAY && Math.max(AWAY, 10800)))) || 0;
-const TIMERS = [5, 15, 30, 0];
+// Seconds to bid, the standard first, and the least that someone playing only against computers gets.
+const TIMERS = [10, 15, 30, 0], BID_SOLO = 30;
 // Saved games can be left alone for one run. They are neither loaded nor changed.
 const FRESH = process.env.GYRE_SAVES === 'ignore';
 fs.mkdirSync(DATA, { recursive: true });
@@ -41,7 +42,7 @@ const clean = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24) || n
 const here = q => !q.bot && !q.left;
 
 class Room {
-  constructor(d) { Object.assign(this, { players: [], opts: {}, timer: 5, game: null, ...d }); this.streams = new Map(); this.due = new Map(); this.next = this.players.length + 1; }
+  constructor(d) { Object.assign(this, { players: [], opts: {}, timer: TIMERS[0], game: null, ...d }); if (!TIMERS.includes(this.timer)) this.timer = TIMERS[0]; this.streams = new Map(); this.due = new Map(); this.next = this.players.length + 1; }
   save() {
     const d = { code: this.code, players: this.players, opts: this.opts, timer: this.timer, config: this.game?.config, inputs: this.game?.inputs };
     const f = path.join(DATA, this.code + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify(d)); fs.renameSync(f + '.tmp', f);
@@ -53,14 +54,14 @@ class Room {
   }
   push() { for (const p of this.players) for (const res of this.streams.get(p.token) || []) res.write(`data: ${JSON.stringify(this.state(p))}\n\n`); }
   changed() { if (!rooms.has(this.code)) return; this.clock(); this.watchAway(); this.save(); this.push(); this.wake(); }
-  // The rulebook gives each bidder five seconds before they are taken to have passed.
+  // The rulebook gives each bidder five seconds before they are taken to have passed. Here it is longer, and longer still for a lone player.
   // Chat and other actions do not extend that; a question that interrupts the bid pauses it.
   clock() {
     clearTimeout(this.bidTimer); this.deadline = null;
     const g = this.game; if (!g || !this.timer || g.S.over) return;
     const f = g.waiting()[0], p = g.top?.pending, now = Date.now(); let b = this.bid;
     if (!f || p.asks[f].kind !== 'bid') { if (b?.due) { b.left = Math.max(0, b.due - now); b.due = null; } return; }
-    if (b?.id !== p.id) b = this.bid = { id: p.id, left: this.timer * 1000, due: null };
+    if (b?.id !== p.id) b = this.bid = { id: p.id, left: (this.solo() ? Math.max(this.timer, BID_SOLO) : this.timer) * 1000, due: null };
     b.due ??= now + b.left;
     if (g.S.bots.includes(f)) return;
     this.deadline = b.due;
@@ -72,7 +73,8 @@ class Room {
   // Anyone who has kept the table waiting too long is played by the computer until they say they are back.
   // The clock only runs while somebody is connected, so a table left alone is still there later.
   occupied() { return this.players.some(q => here(q) && this.online(q)); }
-  patience() { return this.players.filter(q => here(q) && q.f).length === 1 ? AWAY_SOLO : AWAY; }
+  solo() { return this.players.filter(q => here(q) && q.f).length === 1; }
+  patience() { return this.solo() ? AWAY_SOLO : AWAY; }
   // `due` holds when each wait began, so the limit follows people leaving.
   dueFor(f) { const t = this.due.get(`${this.game?.top?.pending?.id}:${f}`); return t && t + this.patience() * 1000; }
   active(p) { for (const k of this.due.keys()) if (k.endsWith(':' + p.f)) this.due.delete(k); }

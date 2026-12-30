@@ -97,6 +97,13 @@ test('covering a secret decision does not reveal who had to make it', async () =
   const s = await serve(d, { GYRE_AWAY: '0.5' });
   try { const w = await s.watch(g.S.order.find(f => f !== holder)); assert.equal(w.state.game.waiting, null); await until('answered', () => w.state.game.seq > seq || w.state.game.waiting !== null); assert.deepEqual(w.state.game.bots, []); assert.ok(!w.state.game.log.some(l => /now played by/.test(l.text))); } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
 });
+test('bidders get 10 seconds, or 30 against only the computer', async () => {
+  for (const [timer, alone, want] of [[5, false, 10], [10, false, 10], [10, true, 30], [15, true, 30], [0, true, null]]) {
+    const d = waitingGame(), file = path.join(d, 'BBBBB.json'), save = JSON.parse(fs.readFileSync(file)); save.timer = timer; save.players[1].left = alone; fs.writeFileSync(file, JSON.stringify(save));
+    const s = await serve(d, {});
+    try { const { deadline } = (await s.watch('a')).state; if (want) assert.ok(deadline > want * 1000 - 3000 && deadline <= want * 1000, `${timer} ${alone}: ${deadline}`); else assert.equal(deadline, null); } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+  }
+});
 test('chat and switching to the computer and back do not extend the time to bid', async () => {
   // The computer is slow here, so it cannot act in the moment it holds the seat.
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gyre-test-')); fs.writeFileSync(path.join(d, 'BBBBB.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(dir, 'first-bid.txt'))), timer: 5 }));
@@ -104,7 +111,7 @@ test('chat and switching to the computer and back do not extend the time to bid'
   try {
   const w = await s.watch('a'); const f = w.state.game.auction.turn, me = f === 'ledger' ? 'a' : 'b', id = f === 'ledger' ? 1 : 2, seq = w.state.game.seq, t0 = Date.now();
   const passed = () => w.state.game.log.some(l => /passes/.test(l.text)); let n = 0, swapped = false;
-  while (!passed() && Date.now() - t0 < 9000) { await sleep(400); if (passed()) break; await s.act('a', { type: 'op', op: { op: 'chat', text: 'hm' } }); n++; if (!swapped && Date.now() - t0 > 3000) { swapped = true; await Promise.all([true, false].map(on => s.act(me, { type: 'computer', id, on }))); } }
-  assert.ok(passed(), 'the automatic pass came'); assert.ok(swapped && Date.now() - t0 < 7500, `took ${Date.now() - t0} ms`); assert.ok(n > 3); assert.ok(w.state.game.seq > seq);
+  while (!passed() && Date.now() - t0 < 14000) { await sleep(400); if (passed()) break; await s.act('a', { type: 'op', op: { op: 'chat', text: 'hm' } }); n++; if (!swapped && Date.now() - t0 > 3000) { swapped = true; await Promise.all([true, false].map(on => s.act(me, { type: 'computer', id, on }))); } }
+  assert.ok(passed(), 'the automatic pass came'); assert.ok(swapped && Date.now() - t0 < 12500, `took ${Date.now() - t0} ms`); assert.ok(n > 3); assert.ok(w.state.game.seq > seq);
   } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
 });
