@@ -4,12 +4,16 @@ import { drawMap } from './map.js';
 import { guide } from './guide.js';
 import { readNames, translator, raw, INTRO, factionKey, KEYS } from '/shared/names.js';
 
-const { names, warnings } = readNames(await fetch('/names.json').then(r => r.json()).catch(e => { console.warn('names.json could not be read; using the built-in names.', e); return {}; }));
-for (const w of warnings) console.warn('names.json:', w);
-export const tr = translator(names);
-for (const f of FIDS) FACTIONS[f].color = names.factions[factionKey(f)].colour;
-for (const k in names.colours) document.documentElement.style.setProperty(`--chart-${KEYS.colours[k]}`, names.colours[k]);
-document.title = names.title;
+const files = await fetch('/names.json').then(r => r.json()).catch(e => { console.warn('names.json could not be read; using the built-in names.', e); return {}; });
+const sets = Object.fromEntries(['open', 'original'].map(k => { const { names, warnings } = readNames(files[k]); for (const w of warnings) console.warn(`${k} names:`, w); return [k, { names, tr: translator(names) }]; }));
+let names, tr;
+// Each table has its own set of names. Away from a table, the open source ones are used.
+function useNames(set) {
+  const s = sets[set] || sets.open; if (names === s.names) return; ({ names, tr } = s);
+  for (const f of FIDS) FACTIONS[f].color = names.factions[factionKey(f)].colour;
+  for (const k in names.colours) document.documentElement.style.setProperty(`--chart-${KEYS.colours[k]}`, names.colours[k]);
+}
+useNames('open');
 
 // ---------- tiny DOM helper: every string shown passes through tr() ----------
 const TEXTUAL = new Set(['title', 'aria-label', 'placeholder', 'aria-valuetext']);
@@ -71,9 +75,9 @@ const quit = () => { giveUp(me); leave(); };
 
 // ---------- home ----------
 function home() {
-  shell = null; const preset = invite();
+  shell = null; useNames('open'); const preset = invite(); let set = 'open';
   const name = h('input', { id: 'nm', maxLength: 24, autocomplete: 'nickname', placeholder: 'Your name' }), code = h('input', { id: 'cd', maxLength: 5, value: preset, placeholder: 'ABCDE', autocapitalize: 'characters' });
-  const enter = async (p, x) => { const r = await post(p, { name: name.value, ...x }); if (r) { if (me) giveUp(me); me = r; store.set(r); history.replaceState(null, '', '/'); connect(); } };
+  const enter = async (p, x) => { const r = await post(p, { name: name.value, names: set, ...x }); if (r) { if (me) giveUp(me); me = r; store.set(r); history.replaceState(null, '', '/'); connect(); } };
   const back = h('div'), resume = s => { if (me) park(me); unpark(s); me = s; store.set(s); connect(); };
   for (const s of parked()) canSit(s).then(ok => ok && back.append(h('div', { class: 'panel' }, h('p', {}, 'You have a seat in a saved game.'), btn(`Back to table ${raw(s.code)}`, () => resume(s)))));
   app.className = 'home';
@@ -83,6 +87,7 @@ function home() {
     back,
     h('form', { class: 'panel join', onsubmit: e => { e.preventDefault(); enter(code.value.trim() ? 'join' : 'create', { code: code.value }); } },
       h('label', { for: 'nm' }, 'Name'), name,
+      h('fieldset', {}, h('legend', {}, 'Names for a new table'), [['original', 'I own the original game, use original names'], ['open', 'Use open source names']].map(([k, t]) => h('label', { class: 'opt' }, h('input', { type: 'radio', name: 'names', checked: k === set, onchange: () => { set = k; } }), h('span', {}, t)))),
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: () => enter('create') }, 'Start a new table')),
       h('label', { for: 'cd' }, 'Game code'), h('div', { class: 'row' }, code, h('button', { type: 'button', onclick: () => enter('join', { code: code.value }) }, 'Join table'))),
     btn('How to play', () => guide(dlg, h), { class: 'link' })));
@@ -119,7 +124,7 @@ function makeShell() {
   app.replaceChildren(e.top, h('div', { class: 'table' }, h('div', { class: 'left' }, e.map, h('button', { class: 'zoom', onclick: ev => { const on = e.map.classList.toggle('big'); ev.target.textContent = on ? 'Show the whole chart' : 'Enlarge the chart'; if (on) { e.map.scrollLeft = e.map.scrollWidth * .28; e.map.scrollTop = e.map.scrollHeight * .28; } } }, 'Enlarge the chart')), h('div', { class: 'right' }, e.act, e.mine, e.seats, h('section', { class: 'panel talk' }, e.tabs, e.feed, e.form))));
 }
 function render() {
-  if (!st) return; if (!st.game) return lobby(); if (!shell) makeShell();
+  if (!st) return; useNames(st.names); if (!st.game) return lobby(); if (!shell) makeShell();
   if (starting) { starting = false; logged = 0; showFactions(st.game); }
   const v = st.game, away = v.you && !v.over && v.bots.includes(v.you), a = away ? null : v.ask, k = a ? a.kind + a.id : '-'; if (k !== dKey) { dKey = k; d = {}; if (a && document.hidden) document.title = tr('Your turn · Gyre'); } if (!a || !document.hidden) document.title = tr('Gyre');
   const order = ['Squall', 'Bloom', 'Bidding', 'Move', 'Battle', 'Harvest'];

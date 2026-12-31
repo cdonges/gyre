@@ -39,7 +39,7 @@ In the game, messages can go to everyone, your allies or one faction.
     docker build -t gyre .
     docker run -d --name gyre -p 8137:8137 -v gyre-data:/data gyre
 
-The `gyre-data` volume keeps saved games. The image includes `names.json` and `names.dune.json`: add `-e GYRE_NAMES=names.dune.json` to use the second. To use your own names, add `-v "$PWD/names.json:/app/names.json:ro"`.
+The `gyre-data` volume keeps saved games. To use your own names in place of the open source ones, add `-v "$PWD/names.json:/app/names.json:ro"`.
 
 Or use the sample [docker-compose.yml](docker-compose.yml), which runs the published image:
 
@@ -51,10 +51,12 @@ Or use the sample [docker-compose.yml](docker-compose.yml), which runs the publi
 
 ## Change the names
 
-Every name lives in `names.json`: the title, factions, leaders, places, cards and everyday words such as "lumen" and "squall". Edit the text on the **right** of each line and reload the page. There is no need to restart, and saved games keep working.
+Whoever starts a table chooses its names: the original game's, for people who own it, or the open source ones. Everyone at the table sees the same names. Games saved before this choice existed use the original names. The game itself is always called Gyre.
+
+The open source names live in `names.json` and the original ones in `names.original.json`: factions, leaders, places, cards and everyday words such as "lumen" and "squall". Edit the text on the **right** of each line and reload the page. There is no need to restart, and saved games keep working.
 
 - The left side is a constant, such as `FACTION_1` or `LEADER_1`, that the game looks up, so leave it alone. [NAMES.md](NAMES.md) says what each one is.
-- To use another names file, start the server with `GYRE_NAMES=<file>`.
+- To use another file for the open source names, start the server with `GYRE_NAMES=<file>`.
 - `short` is used in lists, such as "no Ledger, Orrery or Mint crews".
 - Set `plural` to `true` for a name like "The Kelp Wardens", so the log says "win" and not "wins".
 - `colours` sets the colours of the chart, and each faction's `colour` its crews and badges. Write them like `#2b7583`.
@@ -66,7 +68,8 @@ Every name lives in `names.json`: the title, factions, leaders, places, cards an
 | Path | What it does |
 | --- | --- |
 | `shared/data.js` | Factions, cards, options and the chart |
-| `names.json` | Every name shown in the game, for you to edit |
+| `names.json` | The open source names, for you to edit |
+| `names.original.json` | The original game's names |
 | `NAMES.md` | What each constant in `names.json` stands for |
 | `shared/names.js` | Applies those names to on-screen text |
 | `shared/rules.js` | Movement, shipping, battles and victory maths, used by server and browser |
@@ -102,4 +105,4 @@ When a Veto could be played, only its holder is asked. Others see "A moment, ple
 
 ## Licence
 
-[CC0 1.0](LICENSE): this project is dedicated to the public domain, so you can use, change and share it for any purpose without asking. That covers this project's own work. It does not cover the Dune names in `names.dune.json`, which belong to their owners.
+[CC0 1.0](LICENSE): this project is dedicated to the public domain, so you can use, change and share it for any purpose without asking. That covers this project's own work. It does not cover the original game's names in `names.original.json`, which belong to their owners.

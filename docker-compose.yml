@@ -11,10 +11,9 @@ services:
       # Saved games. Create the folder first, or Docker makes it as root and the game cannot save.
       # The game runs as user 1000, which must be able to write to it.
       - ./data:/data
-      # Your own names, in place of the built-in file. It must exist before you start.
+      # Your own names, in place of the open source ones. It must exist before you start.
       # - ./names.json:/app/names.json:ro
     environment:
-      GYRE_NAMES: names.json # or names.dune.json; both are in the image
       # Milliseconds a computer player takes over each decision. Bids and secret choices take a third of this.
       GYRE_PACE: 2500
       # Seconds a player may take over a decision before the computer plays for them,

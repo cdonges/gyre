@@ -1,8 +1,12 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { defaults, readNames, translator, raw, KEYS } from '../shared/names.js';
 import { play, config } from './sim.js';
-test('names.json is valid and complete', () => {
-  const f = JSON.parse(fs.readFileSync(new URL('../names.json', import.meta.url))); assert.deepEqual(readNames(f).warnings, []);
+test('both names files are valid and complete', () => {
+  const shape = o => (o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).sort().map(k => [k, shape(o[k])])) : typeof o);
+  for (const n of ['names.json', 'names.original.json']) { const f = JSON.parse(fs.readFileSync(new URL('../' + n, import.meta.url))); assert.deepEqual(readNames(f).warnings, []); assert.deepEqual(shape(f), shape(defaults())); }
+});
+test('the title cannot be changed, and one in an older file is ignored', () => {
+  const { names, warnings } = readNames({ title: 'Other' }); assert.deepEqual(warnings, []); assert.equal(names.title, undefined); assert.equal(translator(names)('Your turn · Gyre'), 'Your turn · Gyre');
 });
 test('NAMES.md describes every constant', () => {
   const md = fs.readFileSync(new URL('../NAMES.md', import.meta.url), 'utf8'), d = defaults();
@@ -27,7 +31,7 @@ test('a card named after its type is shown once, and plural names take a plural 
   assert.equal(tr('The Masque Cues The Orrery: play Venom.'), 'The Masque Cue The Orrery: play Venom.');
 });
 test('mistakes fall back to built-in names with a warning', () => {
-  const { names, warnings } = readNames({ title: '', leaders: { LEADER_10: 7, Nib: 'x' }, places: 'oops' }); assert.equal(names.title, 'Gyre'); assert.equal(names.leaders.LEADER_10, 'Nib'); assert.equal(warnings.length, 4);
+  const { names, warnings } = readNames({ introduction: '', leaders: { LEADER_10: 7, Nib: 'x' }, places: 'oops' }); assert.equal(names.introduction, defaults().introduction); assert.equal(names.leaders.LEADER_10, 'Nib'); assert.equal(warnings.length, 4);
 });
 test('colours must be six-digit hex', () => {
   const { names, warnings } = readNames({ colours: { COLOUR_1: 'sand', COLOUR_2: '#ABCDEF' }, factions: { FACTION_1: { colour: '#12' } } });

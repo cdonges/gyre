@@ -59,6 +59,14 @@ test('leaving a game hands the seat to the computer and the host role to someone
   const gone = wb.state.people.find(p => !p.me); assert.match((await post('act', { ...b, type: 'computer', id: gone.id, on: false })).error, /left the table/); wb.stop();
 });
 
+test('each table keeps the names chosen when it was created', async () => {
+  const sets = await (await fetch(url + '/names.json')).json(); assert.equal(sets.open.factions.FACTION_1.name, 'The Orrery'); assert.notEqual(sets.original.factions.FACTION_1.name, 'The Orrery');
+  for (const [names, want] of [['original', 'original'], ['open', 'open'], [undefined, 'open'], ['x', 'open']]) {
+    const a = await post('create', { name: 'Ann', names }), b = await post('join', { code: a.code, name: 'Bob', names: 'open' }), w = await watch(b); await until('state', () => w.state);
+    assert.equal(w.state.names, want); assert.equal(JSON.parse(fs.readFileSync(path.join(dir, a.code + '.json'))).names, want); w.stop();
+  }
+});
+
 // A second server whose people are given only a moment to answer.
 const serve = async (d, env) => { const port = await freePort(), p = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: port, HOST: '127.0.0.1', GYRE_DATA: d, GYRE_PACE: 20, ...env }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => p.stdout.on('data', x => /running/.test(x) && r()));
   return { stop: () => p.kill(), act: (token, m) => fetch(`http://127.0.0.1:${port}/api/act`, { method: 'POST', body: JSON.stringify({ code: 'BBBBB', token, ...m }) }).then(r => r.json()),
@@ -73,6 +81,12 @@ test('the computer covers for a slow player until they are back', async () => {
     await until('takeover', () => w.state.game.bots.includes(f)); assert.equal(w.state.away, 0.6);
     await s.act(tok, { type: 'computer', id, on: false }); await until('back', () => !w.state.game.bots.includes(f)); assert.equal(w.state.away, null);
   } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+});
+test('a save from before tables chose their names uses the original ones, and a recorded choice is kept', async () => {
+  for (const [names, want] of [[undefined, 'original'], ['open', 'open'], ['original', 'original']]) {
+    const d = waitingGame(), f = path.join(d, 'BBBBB.json'); fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f)), names })); const s = await serve(d, {});
+    try { const w = await s.watch('a'); assert.equal(w.state.names, want); w.stop(); } finally { s.stop(); fs.rmSync(d, { recursive: true, force: true }); }
+  }
 });
 test('GYRE_AWAY=0 never takes over', async () => {
   const d = waitingGame(), s = await serve(d, { GYRE_AWAY: '0' });

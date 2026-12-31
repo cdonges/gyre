@@ -3,7 +3,7 @@
 *
 !package.json
 !names.json
-!names.dune.json
+!names.original.json
 !shared
 !server
 !public

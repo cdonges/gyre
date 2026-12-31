@@ -2,8 +2,7 @@
 // tr() swaps in the ones from names.json at the moment text is shown.
 import { FACTIONS, FIDS, LEADERS, CARDS, KINDS, TERR } from './data.js';
 
-export const TITLE = 'Gyre';
-export const INTRO = 'Six factions, five havens, one squall that never stops turning. Bid, bluff, ship and betray your way to control of the only sea that glows.';
+export const INTRO = 'A strategy game for 2 to 6 players, against people or the computer. Bid, bluff, make alliances and break them to take control of the map.';
 // Everyday words of the setting: [singular, plural]. Matched in any case; capitals are kept.
 export const TERMS = [
   ['lumen', 'lumen'], ['haven', 'havens'], ['crew', 'crews'], ['reef', 'reefs'], ['squall', 'squalls'], ['bloom', 'blooms'], ['undertow', 'undertows'], ['parley', 'parleys'],
@@ -34,7 +33,7 @@ export const factionKey = id => `FACTION_${FIDS.indexOf(id) + 1}`;
 const each = (o, fn) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fn(v)]));
 
 export const defaults = () => ({
-  title: TITLE, introduction: INTRO,
+  introduction: INTRO,
   factions: each(KEYS.factions, id => { const f = FACTIONS[id]; return { name: f.name, short: SHORT[id], plural: id === 'warden', tagline: f.blurb, colour: f.color, ...(f.starName ? { starredCrews: f.starName } : {}) }; }),
   leaders: { ...KEYS.leaders },
   places: { ...KEYS.places },
@@ -44,6 +43,7 @@ export const defaults = () => ({
   colours: each(KEYS.colours, k => COLOURS[k]),
 });
 
+// The game is always called Gyre, so a title in an older names file is ignored.
 // Fill gaps from the defaults and report anything unusable, so a slip in the file never stops a game.
 export function readNames(raw) {
   const warnings = [], base = defaults();
@@ -51,7 +51,7 @@ export function readNames(raw) {
     if (r === undefined) return d;
     if (d && typeof d === 'object') {
       if (!r || typeof r !== 'object' || Array.isArray(r)) { warnings.push(`${path} should be a { } group; using the built-in names.`); return d; }
-      for (const k in r) if (!Object.hasOwn(d, k)) warnings.push(`${path ? path + ' > ' : ''}“${k}” is not one of the constants listed in NAMES.md. Change the text on the right, not the left.`);
+      for (const k in r) if (!Object.hasOwn(d, k) && (path || k !== 'title')) warnings.push(`${path ? path + ' > ' : ''}“${k}” is not one of the constants listed in NAMES.md. Change the text on the right, not the left.`);
       return Object.fromEntries(Object.keys(d).map(k => [k, merge(d[k], Object.hasOwn(r, k) ? r[k] : undefined, path ? `${path} > ${k}` : k)]));
     }
     if (typeof r !== typeof d || (typeof r === 'string' && !r.trim())) { warnings.push(`${path} is not usable; using “${d}”.`); return d; }
@@ -76,7 +76,7 @@ export function translator(names) {
     const mid = to.replace(the, 'the ');
     if (the.test(from)) { put(from, lit(to)); put(from.replace(the, 'the '), lit(mid)); put(from.replace(the, ''), lit(to.replace(the, ''))); } else put(from, lit(to));
   };
-  put(TITLE, lit(names.title)); put(INTRO, lit(names.introduction));
+  put(INTRO, lit(names.introduction));
   const plural = [];
   for (const [id, f] of Object.entries(FACTIONS)) {
     const n = names.factions[factionKey(id)]; if (n.plural) plural.push(f.name);

@@ -3,7 +3,7 @@ FROM node:22-alpine
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8137 GYRE_DATA=/data
 WORKDIR /app
 
-COPY package.json names.json names.dune.json ./
+COPY package.json names.json names.original.json ./
 COPY shared ./shared
 COPY server ./server
 COPY public ./public

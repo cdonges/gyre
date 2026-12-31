@@ -1,6 +1,5 @@
 {
-  "title": "Gyre",
-  "introduction": "Six factions, five havens, one squall that never stops turning. Bid, bluff, ship and betray your way to control of the only sea that glows.",
+  "introduction": "A strategy game for 2 to 6 players, against people or the computer. Bid, bluff, make alliances and break them to take control of the map.",
   "factions": {
     "FACTION_1": {
       "name": "The Orrery",

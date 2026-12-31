@@ -2,16 +2,6 @@
   "version": "0.2.0",
   "inputs": [
     {
-      "id": "names",
-      "type": "pickString",
-      "description": "Which names should the game use?",
-      "options": [
-        { "label": "Gyre names (names.json)", "value": "names.json" },
-        { "label": "Dune names (names.dune.json)", "value": "names.dune.json" }
-      ],
-      "default": "names.json"
-    },
-    {
       "id": "saves",
       "type": "pickString",
       "description": "Use the saved games?",
@@ -29,7 +19,7 @@
       "request": "launch",
       "program": "${workspaceFolder}/server/index.js",
       "cwd": "${workspaceFolder}",
-      "env": { "PORT": "8137", "HOST": "127.0.0.1", "GYRE_NAMES": "${input:names}", "GYRE_SAVES": "${input:saves}" },
+      "env": { "PORT": "8137", "HOST": "127.0.0.1", "GYRE_SAVES": "${input:saves}" },
       "console": "integratedTerminal",
       "skipFiles": ["<node_internals>/**"],
       "serverReadyAction": {
@@ -44,7 +34,7 @@
       "request": "launch",
       "program": "${workspaceFolder}/server/index.js",
       "cwd": "${workspaceFolder}",
-      "env": { "PORT": "8137", "HOST": "0.0.0.0", "GYRE_NAMES": "${input:names}", "GYRE_SAVES": "${input:saves}" },
+      "env": { "PORT": "8137", "HOST": "0.0.0.0", "GYRE_SAVES": "${input:saves}" },
       "console": "integratedTerminal",
       "skipFiles": ["<node_internals>/**"]
     },

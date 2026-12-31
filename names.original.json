@@ -1,5 +1,4 @@
 {
-  "title": "Dune",
   "introduction": "The battle for the control of Arrakis.",
   "factions": {
     "FACTION_1": {
@@ -28,14 +27,14 @@
       "name": "Guild",
       "short": "Guild",
       "plural": false,
-      "tagline": "The Guild controls shipment across Dune.",
+      "tagline": "The Guild controls shipment across Arrakis.",
       "colour": "#e08b3c"
     },
     "FACTION_5": {
       "name": "Fremen",
       "short": "Fremen",
       "plural": true,
-      "tagline": "The native people of Dune.",
+      "tagline": "The native people of Arrakis.",
       "colour": "#d8bd45",
       "starredCrews": "Fedaykin"
     },

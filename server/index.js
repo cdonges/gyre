@@ -33,11 +33,12 @@ fs.mkdirSync(DATA, { recursive: true });
 const rooms = new Map();
 const no = m => { throw new RuleError(m); };
 // Names are read afresh on each request, so edits show up when a player reloads the page.
-const NAMES = process.env.GYRE_NAMES || path.join(ROOT, 'names.json');
-function namesFile() {
-  try { const { names, warnings } = readNames(JSON.parse(fs.readFileSync(NAMES, 'utf8'))); return { names, warnings }; } catch (e) { return { names: defaults(), warnings: [`could not be read, so the built-in names are used (${e.message})`] }; }
+// Each table uses one of these two sets, chosen when it is created.
+const NAMES = { open: process.env.GYRE_NAMES || path.join(ROOT, 'names.json'), original: path.join(ROOT, 'names.original.json') };
+function namesFile(set) {
+  try { return readNames(JSON.parse(fs.readFileSync(NAMES[set], 'utf8'))); } catch (e) { return { names: defaults(), warnings: [`could not be read, so the built-in names are used (${e.message})`] }; }
 }
-for (const w of namesFile().warnings) console.warn('names.json:', w);
+for (const set in NAMES) for (const w of namesFile(set).warnings) console.warn(`${path.basename(NAMES[set])}:`, w);
 const token = () => crypto.randomBytes(18).toString('base64url');
 const newCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c; do c = Array.from({ length: 5 }, () => A[crypto.randomInt(A.length)]).join(''); while (rooms.has(c) || fs.existsSync(path.join(DATA, c + '.json'))); return c; };
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24) || no('Enter your name.');
@@ -45,15 +46,15 @@ const clean = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 24) || n
 const here = q => !q.bot && !q.left;
 
 class Room {
-  constructor(d) { Object.assign(this, { players: [], opts: {}, timer: TIMERS[0], game: null, ...d }); if (!TIMERS.includes(this.timer)) this.timer = TIMERS[0]; this.streams = new Map(); this.due = new Map(); this.next = this.players.length + 1; }
+  constructor(d) { Object.assign(this, { players: [], opts: {}, timer: TIMERS[0], names: 'open', game: null, ...d }); if (!TIMERS.includes(this.timer)) this.timer = TIMERS[0]; this.streams = new Map(); this.due = new Map(); this.next = this.players.length + 1; }
   save() {
-    const d = { code: this.code, players: this.players, opts: this.opts, timer: this.timer, config: this.game?.config, inputs: this.game?.inputs };
+    const d = { code: this.code, players: this.players, opts: this.opts, timer: this.timer, names: this.names, config: this.game?.config, inputs: this.game?.inputs };
     const f = path.join(DATA, this.code + '.json'); fs.writeFileSync(f + '.tmp', JSON.stringify(d)); fs.renameSync(f + '.tmp', f);
   }
   online(p) { return (this.streams.get(p.token)?.size || 0) > 0; }
   state(p) {
     const people = this.players.map(q => ({ id: q.id, name: q.name, f: q.f, bot: q.bot, host: !!q.host, online: q.bot || this.online(q), me: q === p }));
-    return { code: this.code, host: !!p.host, people, away: p.away ? this.patience() || null : null, awayIn: this.dueFor(p.f) ? this.dueFor(p.f) - Date.now() : null, opts: this.opts, timer: this.timer, deadline: this.deadline ? this.deadline - Date.now() : null, game: this.game ? this.game.view(p.f) : null };
+    return { code: this.code, host: !!p.host, people, away: p.away ? this.patience() || null : null, awayIn: this.dueFor(p.f) ? this.dueFor(p.f) - Date.now() : null, opts: this.opts, timer: this.timer, names: this.names, deadline: this.deadline ? this.deadline - Date.now() : null, game: this.game ? this.game.view(p.f) : null };
   }
   push() { for (const p of this.players) for (const res of this.streams.get(p.token) || []) res.write(`data: ${JSON.stringify(this.state(p))}\n\n`); }
   changed() { if (!rooms.has(this.code)) return; this.clock(); this.watchAway(); this.save(); this.push(); this.wake(); }
@@ -173,7 +174,8 @@ class Room {
 }
 if (!FRESH) for (const f of fs.readdirSync(DATA).filter(x => x.endsWith('.json'))) try {
   const { config, inputs, ...d } = JSON.parse(fs.readFileSync(path.join(DATA, f)));
-  const r = new Room({ ...d, game: config ? Game.replay(config, inputs) : null }); r.next = Math.max(0, ...r.players.map(p => p.id)) + 1; rooms.set(r.code, r); r.clock(); r.wake();
+  // Saves from before tables chose their names use the original ones.
+  const r = new Room({ names: 'original', ...d, game: config ? Game.replay(config, inputs) : null }); r.next = Math.max(0, ...r.players.map(p => p.id)) + 1; rooms.set(r.code, r); r.clock(); r.wake();
 } catch (e) { console.error('Could not restore', f, e.message); }
 const tidy = () => { for (const r of [...rooms.values()]) try { r.tidy(); } catch (e) { console.error(`[${r.code}]`, e.message); } };
 tidy(); setInterval(tidy, 864e5).unref();
@@ -198,7 +200,7 @@ export const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST') {
       const m = await body(req);
-      if (url.pathname === '/api/create') { const r = new Room({ code: newCode() }); const p = { id: r.next++, name: clean(m.name), f: null, bot: false, host: true, token: token() }; r.players.push(p); rooms.set(r.code, r); r.save(); return json(200, { code: r.code, token: p.token }); }
+      if (url.pathname === '/api/create') { const r = new Room({ code: newCode(), names: m.names === 'original' ? 'original' : 'open' }); const p = { id: r.next++, name: clean(m.name), f: null, bot: false, host: true, token: token() }; r.players.push(p); rooms.set(r.code, r); r.save(); return json(200, { code: r.code, token: p.token }); }
       if (url.pathname === '/api/join') {
         const r = rooms.get(String(m.code || '').trim().toUpperCase()) || no('There is no game with that code.');
         if (!r.game && r.players.length >= 6) no('That table is full.');
@@ -208,7 +210,7 @@ export const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/act') { const [r, p] = find(m.code, m.token); r.act(p, m); r.active(p); r.changed(); return json(200, { ok: true }); }
       return json(404, { error: 'Not found' });
     }
-    if (url.pathname === '/names.json') return json(200, namesFile().names);
+    if (url.pathname === '/names.json') return json(200, Object.fromEntries(Object.keys(NAMES).map(set => [set, namesFile(set).names])));
     const name = url.pathname === '/' ? '/public/index.html' : url.pathname.startsWith('/shared/') ? url.pathname : '/public' + url.pathname;
     const file = path.normalize(path.join(ROOT, name));
     if (![path.join(ROOT, 'public') + path.sep, path.join(ROOT, 'shared') + path.sep].some(d => file.startsWith(d)) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('Not found'); }
