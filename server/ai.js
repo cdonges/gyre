@@ -52,8 +52,8 @@ function placeScore(v, node, n) {
 const WEAPONS = ['blade', 'venom', 'lance'], GUARDS = ['mail', 'antidote'];
 const leadersOf = (v, f, t) => Object.keys(LEADERS).filter(l => LEADERS[l].f === f && !v.dead.includes(l) && (!v.used[l] || v.used[l] === t));
 const kills = (w, d) => w === 'lance' || (w === 'blade' && d !== 'mail') || (w === 'venom' && d !== 'antidote');
-// Chance that a rival has one of my leaders in their pay. They tend to keep the strongest they drew.
-const betrayal = (v, l, f) => (v.loyal.includes(l) ? 0 : LEADERS[l].f === f ? 1 : (f === 'ledger' ? 0.8 : 0.12 + 0.07 * lv(l)) * 4 / (5 * v.order.length));
+// Chance that a rival has one of my leaders in their pay. They tend to keep the strongest they drew. My own four draws are ruled out.
+const betrayal = (v, l, f) => (v.loyal.includes(l) ? 0 : LEADERS[l].f === f ? 1 : (f === 'ledger' ? 0.8 : 0.12 + 0.07 * lv(l)) * 4 / (5 * v.order.length - 4));
 function guesses(v, a, n) {
   const known = v.battle?.open?.f === a.opp ? v.battle.open.plan : null, el = v.battle?.seen?.f === a.opp ? v.battle.seen : null, cue = v.battle?.voice?.f === a.opp ? v.battle.voice : null;
   const gone = new Set([...v.hand, ...v.discard]), pool = CARDS.filter(c => !gone.has(c.id)).map(c => c.kind), heads = leadersOf(v, a.opp, a.t).sort((x, y) => lv(y) - lv(x));
